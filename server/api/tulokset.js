@@ -1,15 +1,38 @@
 // Pelien yhteiset top 10 -listat Firestoressa. Peli valitaan osoitteessa:
-// /api/tulokset = tynnyripeli, /api/tulokset?peli=teltta = telttapeli
+// /api/tulokset = tynnyripeli, /api/tulokset?peli=teltta = telttapeli, ?peli=teeri = teerisuo ja ampumarata
+// Tynnyripelissä on viikon lista: ?viikko=N hakee tietyn viikon, ilman sitä tulee kuluva viikko
 const TIME = 10000000000 // tasatuloksissa ensin ehtinyt pysyy edellä
+
+// Viikko vaihtuu maanantaina klo 0 Suomen aikaa. 0 = ensimmäinen kausi ennen ALKUa. Sama laskenta on tiedostossa public/tynnyripeli.html
+const ALKU = Date.UTC(2027, 0, 4) / 864e5 // ensimmäinen viikon tynnyri: maanantai 4.1.2027
+const paiva = (ms) => Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Helsinki' }).format(ms)) / 864e5
+const viikko = (ms) => Math.max(0, Math.floor((paiva(ms) - ALKU) / 7) + 1)
+
+// Viikko on mukana rank-luvussa, joten vanha kokoelma, säännöt ja indeksit riittävät:
+// kausi 0 on alle WEEKS, viikko N on välillä WEEKS + N * SPAN ... WEEKS + (N + 1) * SPAN
+const WEEKS = 20000000000000
+const SPAN = 10000000000
+const TICKS = 1000000
+const weekStart = (week) => (week ? WEEKS + week * SPAN : 0)
+const weekEnd = (week) => (week ? WEEKS + (week + 1) * SPAN : WEEKS)
+const weekRank = (score, now, week) => {
+  const age = Math.min(TICKS - 1, Math.max(0, now - (ALKU + (week - 1) * 7) * 86400 + 86400))
+  return weekStart(week) + score * TICKS + (TICKS - 1 - age)
+}
+
+const SHOTS = 10000000000
+const POINTS = 6000000000000000 // pisteytetyt tulokset alkavat tästä
+const aimPoints = (mm) => Math.round(700 * Math.exp(-mm / 250)) // sama kaava kuin public/teeripeli.html
 const GAMES = {
-  // eniten pisteitä voittaa
+  // eniten pisteitä voittaa, uusi lista joka viikko
   tynnyri: {
+    weekly: true,
     collection: 'pelitulokset',
     field: 'score',
     min: 0,
     max: 1000,
     direction: 'DESCENDING',
-    rank: (score, now) => score * TIME + (TIME - now),
+    rank: (score, now, week) => (week ? weekRank(score, now, week) : score * TIME + (TIME - now)),
   },
   // nopein aika voittaa, aika sadasosasekunteina (15 s – 1 h)
   teltta: {
@@ -20,6 +43,19 @@ const GAMES = {
     direction: 'ASCENDING',
     rank: (time, now) => time * TIME + now,
   },
+  // eniten pisteitä voittaa: kohdistus enintään 700, teeri enintään 300.
+  // Tallennettava kenttä on kohdistuksen poikkeama (mm = millimetrin kymmenesosia). Pisteet ja
+  // tasatilanteen ratkaiseva patruunamäärä ovat mukana rank-luvussa, joten säännöissä riittää mm.
+  teeri: {
+    collection: 'teeritulokset',
+    field: 'mm',
+    min: 0,
+    max: 5000,
+    maxShots: 12,
+    direction: 'ASCENDING',
+    from: POINTS,
+    rank: (mm, now, week, { points, shots }) => POINTS + (1000 - points) * SHOTS * 100 + shots * SHOTS + now,
+  },
 }
 
 export default defineEventHandler(async (event) => {
@@ -29,6 +65,18 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Tuntematon peli' })
   }
   const game = GAMES[peli]
+
+  // vain kuluvan viikon listalle voi tallentaa. Juuri vaihtuneelle viikolle ehtii vielä 5 minuuttia.
+  const thisWeek = viikko(Date.now())
+  const asked = getQuery(event).viikko
+  let week = 0
+  if (game.weekly) {
+    week = asked === undefined ? (event.method === 'POST' ? 0 : thisWeek) : Number(asked)
+    const oldest = event.method === 'POST' ? viikko(Date.now() - 300000) : 0
+    if (Number.isInteger(week) === false || week < oldest || week > thisWeek) {
+      throw createError({ statusCode: 400, statusMessage: 'Virheellinen viikko' })
+    }
+  }
   const { firebaseProjectId, firebaseApiKey } = useRuntimeConfig(event).public
   const base = `https://firestore.googleapis.com/v1/projects/${firebaseProjectId}/databases/(default)/documents`
   const headers = { 'Content-Type': 'application/json' }
@@ -38,11 +86,16 @@ export default defineEventHandler(async (event) => {
     const name = typeof body?.name === 'string' ? body.name.trim() : ''
     const result = body?.[game.field]
     const valid = /^[^\p{C}]{1,16}$/u.test(name) && Number.isInteger(result) && result >= game.min && result <= game.max
-    if (valid === false) throw createError({ statusCode: 400, statusMessage: 'Virheellinen tulos' })
+    const { shots, points } = body ?? {}
+    const bird = points - aimPoints(result) // teerestä saadut pisteet
+    const validShots =
+      !game.maxShots ||
+      (Number.isInteger(shots) && shots >= 1 && shots <= game.maxShots && Number.isInteger(points) && bird >= 0 && bird <= 300)
+    if (valid === false || validShots === false) throw createError({ statusCode: 400, statusMessage: 'Virheellinen tulos' })
 
     // sama tulos samalta pelaajalta tallentuu vain kerran
-    const id = Buffer.from(`${result} ${name}`).toString('base64url')
-    const rank = game.rank(result, Math.floor(Date.now() / 1000))
+    const id = Buffer.from(`${game.maxShots ? `p${points} ` : ''}${week ? `v${week} ` : ''}${result} ${name}`).toString('base64url')
+    const rank = game.rank(result, Math.floor(Date.now() / 1000), week, { shots, points })
     const saved = await fetch(`${base}/${game.collection}/${id}?currentDocument.exists=false&key=${firebaseApiKey}`, {
       method: 'PATCH',
       headers,
@@ -64,12 +117,24 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const rankIs = (op, value) => ({
+    fieldFilter: { field: { fieldPath: 'rank' }, op, value: { integerValue: String(value) } },
+  })
   const res = await fetch(`${base}:runQuery?key=${firebaseApiKey}`, {
     method: 'POST',
     headers,
     body: JSON.stringify({
       structuredQuery: {
         from: [{ collectionId: game.collection }],
+        ...(game.weekly && {
+          where: {
+            compositeFilter: {
+              op: 'AND',
+              filters: [rankIs('GREATER_THAN_OR_EQUAL', weekStart(week)), rankIs('LESS_THAN', weekEnd(week))],
+            },
+          },
+        }),
+        ...(game.from && { where: rankIs('GREATER_THAN_OR_EQUAL', game.from) }),
         orderBy: [{ field: { fieldPath: 'rank' }, direction: game.direction }],
         limit: 10,
       },
@@ -85,5 +150,9 @@ export default defineEventHandler(async (event) => {
     .map(({ document: { fields } }) => ({
       name: fields.name.stringValue,
       [game.field]: Number(fields[game.field].integerValue),
+      ...(game.maxShots && {
+        shots: Math.floor(Number(fields.rank.integerValue) / SHOTS) % 100,
+        points: 1000 - Math.floor((Number(fields.rank.integerValue) - POINTS) / (SHOTS * 100)),
+      }),
     }))
 })

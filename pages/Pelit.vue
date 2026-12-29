@@ -1,43 +1,49 @@
 <template>
   <div class="games">
-    <div class="games-head">
-      <nav class="picker" aria-label="Valitse peli">
-        <NuxtLink
-          v-for="g in games"
-          :key="g.id"
-          :to="{ query: g.id === games[0].id ? {} : { peli: g.id } }"
-          replace
-          class="pick"
-          :class="{ active: g.id === game.id }"
-          :aria-current="g.id === game.id ? 'true' : undefined"
-          >{{ g.name }}</NuxtLink
-        >
-      </nav>
-      <a :href="game.src" class="fullscreen">Koko ruutu</a>
-    </div>
-    <iframe
-      :key="game.id"
-      :src="game.src"
-      :title="`${game.name} -peli`"
-      class="game-frame"
-    ></iframe>
+    <template v-if="game">
+      <div class="games-head">
+        <NuxtLink to="/pelit" class="to-map">‹ Kaikki pelit</NuxtLink>
+        <a :href="game.src" class="fullscreen">Koko ruutu</a>
+      </div>
+      <iframe
+        :key="game.id"
+        :src="game.src"
+        :title="`${game.name} -peli`"
+        class="game-frame"
+      ></iframe>
+    </template>
+    <template v-else>
+      <h2 class="map-title">Minne lähdetään?</h2>
+      <PeliKartta :games="games" />
+    </template>
   </div>
 </template>
 
 <script setup>
+// place = paikan nimi kartalla
 const games = [
-  { id: "tynnyri", name: "Räjäytä tynnyri", src: "/tynnyripeli.html" },
+  {
+    id: "teeri",
+    place: "Teerisuo",
+    name: "Teerisuolta ampumaradalle",
+    src: "/teeripeli.html",
+  },
   {
     id: "teltta",
+    place: "Teltan pystytys",
     name: "Pystytä teltta ja laita kamiina mansikaksi",
     src: "/telttapeli.html",
   },
+  {
+    id: "tynnyri",
+    place: "Tynnyrin räjäytys",
+    name: "Räjäytä tynnyri",
+    src: "/tynnyripeli.html",
+  },
 ];
-// valinta on osoitteessa (/pelit?peli=teltta), joten peliin voi linkittää suoraan
+// ilman valintaa näkyy kartta, valinta on osoitteessa (/pelit?peli=teltta), joten peliin voi linkittää suoraan
 const route = useRoute();
-const game = computed(
-  () => games.find((g) => g.id === route.query.peli) ?? games[0],
-);
+const game = computed(() => games.find((g) => g.id === route.query.peli));
 
 useHead({ title: "Pelit – Kairankesyttäjät" });
 </script>
@@ -55,11 +61,7 @@ useHead({ title: "Pelit – Kairankesyttäjät" });
   gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
-.picker {
-  display: flex;
-  gap: 0.5rem;
-}
-.pick {
+.to-map {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -68,16 +70,16 @@ useHead({ title: "Pelit – Kairankesyttäjät" });
   border-radius: 8px;
   color: #d7c6a0;
   font-weight: bold;
-  line-height: 1.15;
 }
-.pick.active {
-  background-color: #d7c6a0;
-  border-color: #d7c6a0;
-  color: #14110a;
-}
-.pick:focus-visible {
+.to-map:focus-visible {
   outline: 3px solid #8fd14f;
   outline-offset: 2px;
+}
+.map-title {
+  margin: 0 0 0.75rem;
+  color: #d7c6a0;
+  font-size: 1.5rem;
+  font-weight: 800;
 }
 .fullscreen {
   color: #d7c6a0;
@@ -99,9 +101,8 @@ useHead({ title: "Pelit – Kairankesyttäjät" });
   .games-head {
     padding: 0 1rem;
   }
-  .pick {
-    padding: 0 0.7rem;
-    font-size: 0.95rem;
+  .map-title {
+    padding: 0 1rem;
   }
   .game-frame {
     border-radius: 0;
