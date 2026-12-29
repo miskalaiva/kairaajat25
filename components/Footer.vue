@@ -15,6 +15,7 @@
             <li><NuxtLink to="/">Etusivu</NuxtLink></li>
             <li><NuxtLink to="/julkaisut">Julkaisut</NuxtLink></li>
             <li><NuxtLink to="/tapahtumat">Tapahtumat</NuxtLink></li>
+            <li><NuxtLink to="/pelit">Pelit</NuxtLink></li>
           </ul>
         </div>
         <div class="footer-section social">

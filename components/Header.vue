@@ -34,6 +34,9 @@
             >Teltan varauskalenteri</NuxtLink
           >
         </li>
+        <li>
+          <NuxtLink to="/pelit" @click="closeMenu">Pelit</NuxtLink>
+        </li>
       </ul>
     </nav>
   </header>
