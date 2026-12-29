@@ -1,0 +1,3701 @@
+<!doctype html>
+<html lang="fi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#000000" />
+    <title>Pystytä teltta ja laita kamiina mansikaksi – Kairankesyttäjät</title>
+    <style>
+      :root {
+        --gold: #d9c7a1;
+        --dim: #a99d84;
+        --tile: #15130f;
+        --line: #3d3728;
+        --go: #c43e0c;
+        --aur: #8fd14f;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        background: #000;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      body {
+        color: var(--gold);
+        color-scheme: dark;
+        font:
+          16px/1.35 Inter,
+          "Avenir Next",
+          "Segoe UI",
+          Roboto,
+          system-ui,
+          sans-serif;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        background: none;
+        border: 0;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--aur);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: pan-y;
+      }
+      #hud {
+        position: absolute;
+        inset: calc(8px + env(safe-area-inset-top)) 10px auto;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        z-index: 3;
+      }
+      #hud div {
+        display: flex;
+        gap: 6px;
+      }
+      .chip {
+        min-height: 44px;
+        padding: 0 13px;
+        border-radius: 22px;
+        background: #000a;
+        font-weight: 700;
+        font-size: 15px;
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+        display: inline-flex;
+        align-items: center;
+      }
+      #task {
+        position: absolute;
+        top: calc(56px + env(safe-area-inset-top));
+        left: 12px;
+        right: 12px;
+        text-align: center;
+        color: #fff;
+        pointer-events: none;
+        z-index: 2;
+        text-shadow:
+          0 1px 6px #000,
+          0 0 3px #000;
+      }
+      #clock {
+        display: block;
+        font-size: 38px;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      #task p {
+        font-size: 16px;
+        font-weight: 700;
+        margin-top: 4px;
+      }
+      #panel {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(142px + env(safe-area-inset-bottom));
+        padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+        background: #000;
+        border-top: 1px solid var(--line);
+        z-index: 2;
+        transition: transform 0.45s cubic-bezier(0.5, 0, 0.3, 1);
+      }
+      .away #panel {
+        transform: translateY(105%);
+      }
+      .away #task {
+        opacity: 0;
+      }
+      #game:has(#start:not([hidden])) #hud {
+        display: none;
+      }
+      .ph {
+        max-width: 900px;
+        height: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .sec {
+        height: 54px;
+        padding: 0 14px;
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 15px;
+      }
+      .go {
+        position: relative;
+        overflow: hidden;
+        flex: 1;
+        min-height: 54px;
+        border-radius: 12px;
+        background: var(--go);
+        color: #fff;
+        font-weight: 900;
+        font-size: 19px;
+        touch-action: none;
+      }
+      .go:active {
+        filter: brightness(1.25);
+      }
+      .go span {
+        position: relative;
+      }
+      .bar {
+        position: relative;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--tile);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .bar i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: linear-gradient(90deg, #33591a, #8fd14f 50%, #33591a);
+      }
+      .bar b {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 5px;
+        margin-left: -2px;
+        background: #fff;
+        border-radius: 2px;
+      }
+      .bar span {
+        position: absolute;
+        left: 10px;
+        top: 0;
+        line-height: 32px;
+        font-size: 14px;
+        font-weight: 800;
+        color: #fff;
+        text-shadow:
+          0 0 4px #000,
+          0 0 2px #000;
+      }
+      #pips {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px;
+        flex: 1;
+      }
+      #pips button {
+        position: relative;
+        border-radius: 10px;
+        background: var(--tile);
+        border: 1px solid var(--line);
+        font-weight: 800;
+        font-size: 17px;
+        overflow: hidden;
+        touch-action: none;
+      }
+      #pips i,
+      #ropes i {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 100%;
+        transform-origin: bottom;
+        transform: scaleY(0);
+        background: #6b4a26;
+      }
+      #pips span,
+      #ropes span {
+        position: relative;
+        text-shadow: 0 0 4px #000;
+      }
+      #pips .ok {
+        border-color: var(--aur);
+        color: #fff;
+      }
+      #pips .ok i {
+        background: #4e8a24;
+      }
+      #ropes {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        flex: 1;
+      }
+      #ropes button {
+        position: relative;
+        border-radius: 12px;
+        background: var(--tile);
+        border: 2px solid var(--line);
+        font-weight: 800;
+        font-size: 15px;
+        color: #fff;
+        overflow: hidden;
+        touch-action: none;
+      }
+      #ropes u {
+        position: absolute;
+        left: 0;
+        right: 0;
+        background: #4e8a24;
+        opacity: 0.75;
+      }
+      #ropes i {
+        background: #d9c7a1b0;
+      }
+      #ropes .ok {
+        border-color: var(--aur);
+      }
+      #ropes .ok i {
+        background: #4e8a24;
+      }
+      #gauges,
+      #acts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+      }
+      #acts {
+        flex: 1;
+      }
+      .nudge {
+        animation: nudge 0.3s;
+      }
+      @keyframes nudge {
+        25% {
+          transform: translateX(-7px);
+        }
+        75% {
+          transform: translateX(7px);
+        }
+      }
+      #count {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        color: #fff;
+        font-size: clamp(110px, 36vw, 220px);
+        font-weight: 900;
+        text-shadow: 0 4px 26px #000;
+        z-index: 2;
+      }
+      #score {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 11%;
+        text-align: center;
+        color: #fff;
+        pointer-events: none;
+        z-index: 2;
+        text-shadow:
+          0 3px 18px #000,
+          0 0 4px #000;
+      }
+      #score b {
+        display: block;
+        font-size: clamp(64px, 19vw, 130px);
+        font-weight: 900;
+        line-height: 0.95;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+        animation: slam 0.35s;
+      }
+      #score em {
+        display: block;
+        font-style: normal;
+        font-size: clamp(20px, 6vw, 34px);
+        font-weight: 900;
+        line-height: 1.1;
+      }
+      @keyframes slam {
+        0% {
+          transform: scale(1.5);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      #end {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+        background: linear-gradient(#0000, #000d 26%, #000);
+        z-index: 3;
+        text-align: center;
+        animation: up 0.4s;
+      }
+      @keyframes up {
+        from {
+          transform: translateY(60px);
+          opacity: 0;
+        }
+      }
+      #end h2 {
+        color: #fff;
+        font-size: 30px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      #end p {
+        margin-top: 6px;
+        font-size: 16px;
+      }
+      #end .rec {
+        color: var(--aur);
+        font-weight: 800;
+      }
+      #end .split {
+        font-size: 14px;
+        color: var(--dim);
+        font-variant-numeric: tabular-nums;
+      }
+      .btns {
+        display: grid;
+        gap: 9px;
+        max-width: 420px;
+        margin: 16px auto 0;
+      }
+      .btns .go,
+      .start .go {
+        width: 100%;
+      }
+      .cover {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        padding: calc(20px + env(safe-area-inset-top)) 22px
+          calc(26px + env(safe-area-inset-bottom));
+        background: linear-gradient(#0006, #0000 30%, #000c 68%, #000);
+        overflow: auto;
+      }
+      .start h1 {
+        color: #fff;
+        font-size: clamp(50px, 16vw, 96px);
+        font-weight: 900;
+        line-height: 0.92;
+        letter-spacing: -0.045em;
+        text-align: center;
+        text-shadow: 0 4px 22px #000;
+      }
+      .start .by {
+        font-weight: 700;
+        margin-bottom: auto;
+        text-shadow: 0 1px 6px #000;
+      }
+      .start form {
+        width: 100%;
+        max-width: 420px;
+        display: grid;
+        gap: 10px;
+        margin-top: 22px;
+      }
+      label {
+        font-weight: 700;
+        font-size: 15px;
+      }
+      input {
+        width: 100%;
+        height: 54px;
+        border: 2px solid var(--gold);
+        border-radius: 12px;
+        padding: 0 14px;
+        font: inherit;
+        font-size: 18px;
+        background: #000c;
+        color: #fff;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      .err {
+        color: #ff8f5c;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      #list {
+        background: #000;
+        justify-content: flex-start;
+        z-index: 6;
+      }
+      #list > div {
+        width: 100%;
+        max-width: 460px;
+      }
+      #list h2 {
+        color: #fff;
+        font-size: 34px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        margin-bottom: 4px;
+      }
+      #list p {
+        color: var(--dim);
+        font-size: 14px;
+        margin-bottom: 10px;
+      }
+      #rank {
+        list-style: none;
+        padding: 0;
+        margin-bottom: 16px;
+      }
+      #rank li {
+        display: grid;
+        grid-template-columns: 32px 1fr auto;
+        gap: 8px;
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+      }
+      #rank li:first-child {
+        border-top: 0;
+        font-size: 18px;
+        font-weight: 900;
+        color: #fff;
+      }
+      #rank li span:first-of-type {
+        overflow-wrap: anywhere;
+      }
+      #rank li.me {
+        color: var(--aur);
+        font-weight: 800;
+      }
+      #rank li.empty {
+        display: block;
+        font-size: 16px;
+        font-weight: 400;
+        color: var(--dim);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+      }
+      a.sec {
+        display: grid;
+        place-items: center;
+        color: inherit;
+        text-decoration: none;
+        text-align: center;
+        line-height: 1.1;
+      }
+      #back {
+        position: absolute;
+        top: calc(8px + env(safe-area-inset-top));
+        left: 10px;
+        z-index: 5;
+        min-width: 44px;
+        justify-content: center;
+        text-decoration: none;
+        font-size: 17px;
+      }
+      #back span {
+        display: none;
+      }
+      #game:has(#start:not([hidden])) #back span {
+        display: inline;
+        margin-left: 6px;
+      }
+      .solo #hud {
+        left: 60px;
+      }
+      @media (max-width: 400px) {
+        .solo #hud {
+          gap: 5px;
+        }
+        .solo #hud .chip {
+          padding: 0 8px;
+          font-size: 13px;
+          white-space: nowrap;
+        }
+      }
+      .three {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .three .sec {
+        padding: 0 4px;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game" class="away">
+      <canvas
+        id="c"
+        role="img"
+        aria-label="Puolijoukkueteltta talvisessa metsässä"
+      ></canvas>
+      <div id="hud">
+        <span class="chip" id="best"></span>
+        <div>
+          <button class="chip" id="mute"></button
+          ><button class="chip" id="redo" hidden>Alusta</button
+          ><button class="chip" id="toList">Top 10</button>
+        </div>
+      </div>
+      <div id="task">
+        <b id="clock">0,00</b>
+        <p id="hint" aria-live="polite"></p>
+      </div>
+      <div id="count" hidden></div>
+      <div id="score" hidden>
+        <b id="time"></b><em>Kamiina on mansikka!</em>
+      </div>
+      <div id="panel">
+        <div class="ph" id="p0">
+          <div class="bar" id="meter"><i></i><b></b></div>
+          <button class="go" id="pull"><span>Nosta!</span></button>
+        </div>
+        <div class="ph" id="p1" hidden><div id="pips"></div></div>
+        <div class="ph" id="p2" hidden><div id="ropes"></div></div>
+        <div class="ph" id="p3" hidden>
+          <div id="gauges">
+            <div class="bar" id="gw"><i></i><b></b><span>Puut</span></div>
+            <div class="bar" id="ga"><i></i><b></b><span>Ilma</span></div>
+          </div>
+          <div id="acts">
+            <button class="go" id="wood"><span>Lisää klapi</span></button
+            ><button class="go" id="blow"><span>Puhalla</span></button>
+          </div>
+        </div>
+      </div>
+      <section id="end" hidden aria-live="polite">
+        <h2 id="verdict"></h2>
+        <p id="rec" class="rec">Uusi ennätys!</p>
+        <p id="place"></p>
+        <p id="split" class="split"></p>
+        <div class="btns">
+          <button class="go" id="again"><span>Uudestaan</span></button>
+          <div class="two">
+            <button class="sec" id="endList">Top 10</button
+            ><a class="sec" href="/pelit" target="_top">Vaihda peliä</a>
+          </div>
+        </div>
+      </section>
+      <section id="start" class="cover start">
+        <p class="by">Kairankesyttäjät</p>
+        <h1>
+          Teltan pystytys <br />
+          ja kamiinan lämmitys
+        </h1>
+        <form id="form">
+          <label for="name">Nimimerkki</label
+          ><input
+            id="name"
+            maxlength="16"
+            autocomplete="nickname"
+            placeholder="Näkyy top 10 -listalla"
+          />
+          <p class="err" id="nameErr" hidden>Kirjoita ensin nimimerkki.</p>
+          <button class="go"><span>Pelaa</span></button>
+          <div class="two">
+            <button type="button" class="sec" id="startList">Top 10</button
+            ><a class="sec" href="/pelit" target="_top">Vaihda peliä</a>
+          </div>
+        </form>
+      </section>
+      <a
+        id="back"
+        class="chip"
+        href="/pelit?peli=teltta"
+        aria-label="Takaisin Pelit-sivulle"
+        hidden
+        >‹<span>Pelit</span></a
+      >
+      <section
+        id="list"
+        class="cover"
+        hidden
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lh"
+      >
+        <div>
+          <h2 id="lh">Top 10</h2>
+          <p id="scope"></p>
+          <ol id="rank"></ol>
+          <button class="sec" id="closeList" style="width: 100%">
+            Takaisin
+          </button>
+        </div>
+      </section>
+    </div>
+    <script>
+      "use strict";
+      /* ===== ASETUKSET: näitä voit muokata ===== */
+      const API_URL = "/api/tulokset?peli=teltta"; // yhteinen top-lista (server/api/tulokset.js). Jos se ei vastaa, tulokset jäävät pelaajan omalle laitteelle.
+      // Vihreälle osuminen riittää läpipääsyyn, mutta nopeat ajat tulevat vain tarkkuudesta. Paikat arvotaan joka kierroksella samoista vaihtoehdoista.
+      // Salko: vihreän keskikohdat, puolikas leveys, viisarin heilahdusaika (s), noston osuus reunasta ja keskeltä, hudin hinta
+      const PULL = {
+        c: [0.5, 0.72, 0.3, 0.62, 0.4],
+        w: 0.085,
+        t: [0.8, 0.72, 0.66, 0.6],
+        edge: 0.18,
+        mid: 0.345,
+        miss: 0.1,
+      };
+      // Kiilat: lyö, kun rengas osuu kiilaan. Napakat osumat nopeuttavat rytmiä. Ajat millisekunteja, muut iskun osuuksia kiilasta
+      const BEAT = {
+        slow: 430,
+        fast: 230,
+        step: 18,
+        win: 85,
+        sharp: 30,
+        deep: 0.5,
+        ok: 0.3,
+        off: 0.12,
+        mash: 0.04,
+      };
+      // Narut: kiristysaika (s) ja vihreä alue
+      const ROPES = [
+        { t: 1.15, a: 0.72, b: 0.85 },
+        { t: 0.9, a: 0.76, b: 0.9 },
+        { t: 1.3, a: 0.68, b: 0.8 },
+        { t: 0.8, a: 0.74, b: 0.89 },
+      ];
+      // Kamiina: s = sekunteja mansikaksi täydellisellä tulella. Vihreät alueet liikkuvat, ja keskellä lämpenee nopeimmin. gust = puuskien väli (s) ja voima
+      const STOVE = {
+        s: 10,
+        max: 6,
+        woodW: 0.95,
+        airW: 0.13,
+        burn: 0.36,
+        puff: 0.12,
+        leak: 0.32,
+        gust: [3.2, 0.24],
+      };
+      const TIERS = [2700, 3500, 4800, 7000]; // loppuarvion rajat sadasosasekunteina
+      /* ===== PELI ===== */
+      const $ = (i) => document.getElementById(i),
+        rnd = (n) => Math.floor(Math.random() * n),
+        clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const store = {
+        get(k, d) {
+          try {
+            return JSON.parse(localStorage.getItem(k)) ?? d;
+          } catch (e) {
+            return d;
+          }
+        },
+        set(k, v) {
+          try {
+            localStorage.setItem(k, JSON.stringify(v));
+          } catch (e) {}
+        },
+      };
+      let muted = store.get("tyn_mute", false),
+        myLast = null; // nimimerkki ja äänet ovat yhteiset tynnyripelin kanssa
+      const fmt = (t) => {
+        const m = Math.floor(t / 6000),
+          s = Math.floor(t / 100) % 60,
+          c = String(t % 100).padStart(2, "0");
+        return m ? `${m}:${String(s).padStart(2, "0")},${c}` : `${s},${c}`;
+      }; // t = sadasosasekunteja
+      function el(t, c, x) {
+        const e = document.createElement(t);
+        if (c) e.className = c;
+        if (x != null) e.textContent = x;
+        return e;
+      }
+      /* ===== TOP-LISTA ===== */
+      async function api(body) {
+        if (!API_URL || !location.protocol.startsWith("http")) throw 0;
+        const r = await fetch(
+          API_URL,
+          body
+            ? {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+              }
+            : { cache: "no-store" },
+        );
+        if (!r.ok) throw 0;
+        const d = await r.json();
+        if (!Array.isArray(d)) throw 0;
+        return d;
+      }
+      const localList = () => store.get("tel_lista3", []);
+      const top10 = (l) => {
+        const seen = new Set();
+        return l
+          .sort((a, b) => a.time - b.time)
+          .filter((e) => {
+            const k = e.time + " " + e.name;
+            return !seen.has(k) && seen.add(k);
+          })
+          .slice(0, 10);
+      };
+      async function save(e) {
+        const l = top10([...localList(), e]);
+        store.set("tel_lista3", l);
+        try {
+          const d = await api(e);
+          showList(d, true);
+          return d;
+        } catch (x) {
+          showList(l, false);
+          return l;
+        }
+      }
+      async function load() {
+        try {
+          showList(await api(), true);
+        } catch (x) {
+          showList(localList(), false);
+        }
+      }
+      function showList(l, online) {
+        $("scope").textContent = online
+          ? "Kaikkien pelaajien 10 nopeinta pystytystä."
+          : "Tämän laitteen 10 nopeinta pystytystä.";
+        const o = $("rank");
+        o.textContent = "";
+        let marked = false;
+        l.slice(0, 10).forEach((e, i) => {
+          const li = el("li");
+          if (
+            !marked &&
+            myLast &&
+            e.name === myLast.name &&
+            e.time === myLast.time
+          ) {
+            li.className = "me";
+            marked = true;
+          }
+          li.append(
+            el("b", "", i + 1),
+            el("span", "", e.name),
+            el("span", "", fmt(e.time) + (e.time < 6000 ? " s" : "")),
+          );
+          o.append(li);
+        });
+        if (!l.length)
+          o.append(
+            el("li", "empty", "Ei vielä tuloksia. Pystytä ensimmäinen!"),
+          );
+      }
+      /* ===== ÄÄNET ===== */
+      let AC;
+      const ac = () => {
+        if (muted) return null;
+        try {
+          AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+          if (AC.state === "suspended") AC.resume();
+          return AC;
+        } catch (e) {
+          return null;
+        }
+      };
+      function tone(f, d, v) {
+        const a = ac();
+        if (!a) return;
+        const o = a.createOscillator(),
+          g = a.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(v, a.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + d);
+        o.connect(g).connect(a.destination);
+        o.start();
+        o.stop(a.currentTime + d);
+      }
+      const muteText = () =>
+        ($("mute").textContent = muted ? "Ääni pois" : "Ääni päällä");
+      $("mute").onclick = () => {
+        muted = !muted;
+        store.set("tyn_mute", muted);
+        muteText();
+      };
+      muteText();
+      /* ===== PELIN KULKU =====
+ vaihe: menu -> count -> 0 salko -> 1 kiilat -> 2 narut -> 3 kamiina -> done -> end */
+      const G = $("game"),
+        STEPS = ["Salko", "Kiilat", "Narut", "Kamiina"];
+      const HINTS = [
+        "Nosta vihreän keskeltä.",
+        "Lyö rytmissä, vuoroin puolin.",
+        "Pidä pohjassa, päästä vihreällä.",
+        "Pysy vihreän keskellä.",
+      ];
+      const mixed = (a) => {
+        a = [...a];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = rnd(i + 1);
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      };
+      const fresh = () => ({
+        phase: "menu",
+        t0: 0,
+        time: 0,
+        splits: [],
+        pulls: 0,
+        swing: 0,
+        lock: 0,
+        hits: Array(8).fill(0),
+        ropes: ROPES.map(() => ({ v: 0, on: 0, ok: false })),
+        wood: 0,
+        air: 0,
+        heat: 0,
+        woodLock: 0,
+        smoke: 0,
+        lift: 0,
+        cs: mixed(PULL.c),
+        swing0: Math.random(),
+        last: 0,
+        beat: BEAT.slow,
+        streak: 0,
+        tick: 0,
+        rs: mixed(ROPES),
+        st: 0,
+        gusts: 0,
+        wave: Math.random() * 6.28,
+        side: rnd(2),
+      });
+      let S = fresh(),
+        timers = [],
+        hintEnd = 0;
+      const later = (f, ms) => timers.push(setTimeout(f, ms));
+      const bump = (e, c) => {
+        e.classList.remove(c);
+        void e.offsetWidth;
+        e.classList.add(c);
+      };
+      const playing = () => typeof S.phase === "number",
+        elapsed = () => Math.round((performance.now() - S.t0) / 10);
+      const full = (i) => S.hits[i] > 0.999,
+        sideOf = (i) => (i < 4 ? 0 : 1); // kiilat 0-3 vasemmalla, 4-7 oikealla
+      const lean = () =>
+        [4, 5, 6, 7].filter(full).length - [0, 1, 2, 3].filter(full).length;
+      function hint(t, warn) {
+        $("hint").textContent = t;
+        hintEnd = warn ? performance.now() + 1500 : 0;
+      }
+      function phase(n) {
+        if (n > 0) S.splits.push(elapsed());
+        S.phase = n;
+        for (let i = 0; i < 4; i++) $("p" + i).hidden = i !== n;
+        hint(`${n + 1}/4 ${STEPS[n]}: ${HINTS[n]}`);
+        if (n === 0) setMeter();
+        if (n === 1) S.last = performance.now();
+        if (n === 2) setRopes();
+        if (n > 0) {
+          [523, 784].forEach((f, i) =>
+            later(() => tone(f, 0.14, 0.09), i * 90),
+          );
+          fx.say(
+            n % 2,
+            [, "Salko seisoo!", "Kiilat on maassa!", "Shhh! Muut nukkuu."][n],
+            1500,
+          );
+        }
+      }
+      function begin() {
+        timers.forEach(clearTimeout);
+        timers = [];
+        S = fresh();
+        S.phase = "count";
+        fx.reset();
+        $("end").hidden = $("score").hidden = true;
+        $("redo").hidden = false;
+        $("toList").hidden = true;
+        G.classList.remove("away");
+        for (let i = 0; i < 4; i++) $("p" + i).hidden = i !== 0;
+        setMeter();
+        setRopes();
+        paint();
+        $("clock").textContent = fmt(0);
+        hint(`1/4 ${STEPS[0]}: ${HINTS[0]}`);
+        const c = $("count");
+        c.hidden = false;
+        [3, 2, 1].forEach((n, i) =>
+          later(() => {
+            c.textContent = n;
+            tone(330, 0.12, 0.1);
+          }, i * 650),
+        );
+        later(() => {
+          c.hidden = true;
+          c.textContent = "";
+          tone(660, 0.3, 0.12);
+          S.t0 = performance.now();
+          phase(0);
+        }, 1950);
+      }
+      /* Kuittailu: mitä porukka sanoo, kun jotain tapahtuu. A ja B = satunnaiset neuvojat, P = makkaranpaistaja, K = kahvinjuoja,
+   T ja V = pystyttäjät. Lisää omia rivejä samaan malliin. */
+      const TAUNT = {
+        miss: [
+          ["A:Salko ylös, ei alas.", "T:Kiitos tarkennuksesta."],
+          ["A:Painovoima 1, työmiehet 0."],
+          ["A:Tuo oli varmaan harjoitus.", "V:Oli. Nyt sinä."],
+          ["A:Hyvä. Nyt sama onnistuneesti."],
+          ["K:Kaunis kaari alaspäin."],
+          [
+            "A:Teknisesti se kävi ylhäällä.",
+            "B:Teknisesti minäki olen töissä.",
+          ],
+        ],
+        early: [
+          ["A:Kiilaa lyödään, ei silitetä."],
+          ["A:Tikkako siellä hakkaa?"],
+          ["A:Kiire on huono kirvesmies.", "T:Sinä et ole kumpaakaan."],
+          ["K:Rytmi ku pesukoneessa."],
+          ["A:Kuuluu ääntä, tulosta ei näy.", "B:Ku kokouksessa."],
+        ],
+        off: [
+          ["A:Osuit kuitenki maapalloon."],
+          ["A:Kiila on se puinen."],
+          ["A:Lähellä.", "B:Naapurikunnan mittakaavassa."],
+          ["P:Sormet kannattaa pitää kyydissä."],
+        ],
+        lean: [
+          ["A:Pisan tornikin on nähtävyys.", "V:Kiitos, se on taidetta."],
+          ["A:Teltta on suorassa, maa on vinossa."],
+          ["A:Kaksi puolta, muistisääntönä.", "T:Ihanko itse laskit?"],
+          ["K:Minulla kahviki pysyy suorassa."],
+        ],
+        streak: [
+          ["A:Kuka tuolle on opettanut?", "B:Et ainakaan sinä."],
+          ["A:No nythän se osaa.", "P:Älä kehu, se lopettaa."],
+          ["A:Epäilyttävän hyvää työtä."],
+          ["K:Pitääkö tässä alkaa kunnioittaa?"],
+        ],
+        slack: [
+          ["A:Narut löysällä ku housut."],
+          ["A:Tuohon voi ripustaa sukat."],
+          ["A:Naru on kireä ku lomapäivä."],
+          ["A:Riippumattoako teet?", "V:Sinulle, että hiljenisit."],
+        ],
+        tight: [
+          ["A:Soitatko sillä jotain?", "T:Hautajaismarssin."],
+          ["A:Naru, ei kitaran kieli."],
+          ["A:Vähempiki voima riittäis.", "B:Sanoi mies, joka istuu."],
+        ],
+        // kamiinavaihe: muut nukkuvat, T ja V hihittelevät. sleep = unissaan, warm = pussit aukeaa, hot = tuskaa, escape = karkuun
+        smoke: [
+          ["V:Savua ku saunassa.", "T:Sano että se on sumua."],
+          ["T:Vähemmän puuta, ne herää yskään."],
+          ["A:Zzz... palaako jokin... zzz", "T:Näet unta."],
+          ["V:Kohta herää palokuntaki."],
+        ],
+        cold: [
+          ["V:Ei tuolla herätä ku hyttynen."],
+          ["T:Lisää! Yksi hymyilee vielä."],
+          ["A:Zzz... viluttaa... zzz", "V:Ei kauaa."],
+          ["T:Tämähän on jääkaappi.", "V:Hetki vielä."],
+        ],
+        ash: [
+          ["V:Puhalla hiljempaa, tuhka lentää.", "T:Se on eksoottista lunta."],
+          ["A:Zzz... lunta... zzz", "T:Tuhkaa, mutta hyvä yritys."],
+          ["T:Harmaannuit äkkiä.", "V:Tämä seura tekee sen."],
+        ],
+        sleep: [
+          ["T:Nukkuvat ku pienet porsaat.", "V:Kohta paistuvat ku isot."],
+          ["V:Laitetaanko yksi klapi?", "T:Laitetaan yksi kerrallaan. Kaikki."],
+          ["A:Zzz... minä en kuorsaa... zzz"],
+          ["T:Lupasin pitää lämpimänä.", "V:Mies pitää sanansa."],
+          ["V:Hihihi.", "T:Shhh! Hihihi."],
+          ["A:Zzz... kiila vasemmalle... zzz", "V:Neuvoo unissaanki."],
+          ["T:Kuka on kipinävuorossa?", "V:Me. Valitettavasti."],
+        ],
+        warm: [
+          ["A:Onko täällä kuuma?", "T:Ei. Nuku."],
+          ["B:Kuka avasi minun pussin?", "V:Sinä. Kolmannen kerran."],
+          ["A:Villasukat oli virhe."],
+          ["T:Kolme vetoketjua auki.", "V:Seitsemän jäljellä."],
+          ["A:Näin unta Kanariasta.", "T:Älä herää vielä."],
+          ["B:Kääntäkää joku minut.", "V:Toinen puoli on vielä raaka."],
+          ["A:Hikoilen paikoista, joita ei ole."],
+        ],
+        hot: [
+          ["A:Kuka lämmittää?!", "T:Kamiina."],
+          ["B:Pakkasta piti olla 30!", "V:Onhan sitä. Ulkona."],
+          ["A:Makkaraki ois jo kypsä.", "P:Minä olen."],
+          ["A:Sulaako tämä teltta?", "T:Vasta reunoilta."],
+          ["B:Missä ovi on?!", "V:Seuraa hikivanaa."],
+          ["A:Minun hiki hikoilee."],
+          ["T:Yksi klapi vielä?", "V:Kaks. Varmuuden vuoksi."],
+        ],
+        escape: [
+          ["A:Ulos! Ulos! Ulos!", "T:Laittakaa ovi kiinni, lämpö karkaa!"],
+          ["B:Hankeen!", "V:Eikö maistu lämmin?"],
+          ["A:Kuka oli kipinävuorossa?!", "T:Se joka kysyy."],
+          ["A:Pakkanen, rakas ystävä!", "V:Hihihi! Mansikka!"],
+          ["B:Minun kalsarit savuaa!", "T:Höyryää. Se on eri asia."],
+          ["A:Te ootte hulluja!", "V:Valitit illalla kylmää."],
+        ],
+        slow: [
+          ["A:Kevät tullee ennen ku teltta."],
+          ["A:Ei tässä kiire ole. Kesäkuu käy."],
+          ["A:Pitäiskö varata hotelli?", "T:Varaa. Yhdelle."],
+          ["K:Kolmas pannullinen menossa."],
+        ],
+      };
+      let tauntAt = 0,
+        used = {};
+      function heckle(k, force) {
+        // sama kuitti ei toistu ennen kuin muut on kuultu
+        const now = performance.now();
+        if (!force && now < tauntAt) return;
+        tauntAt = now + 3200;
+        if (!used[k] || !used[k].length) used[k] = mixed(TAUNT[k]);
+        fx.scene(used[k].pop());
+      }
+      /* 1: salko */
+      const swingT = () => PULL.t[Math.min(S.pulls, PULL.t.length - 1)];
+      function setMeter() {
+        const z = $("meter").querySelector("i"),
+          c = S.cs[S.pulls % S.cs.length];
+        z.style.left = (c - PULL.w) * 100 + "%";
+        z.style.width = PULL.w * 200 + "%";
+      }
+      function pull() {
+        const now = performance.now();
+        if (S.phase !== 0 || now < S.lock) return;
+        const d = Math.abs(S.swing - S.cs[S.pulls % S.cs.length]) / PULL.w;
+        fx.tug(now);
+        if (d <= 1) {
+          S.lift += PULL.edge + (PULL.mid - PULL.edge) * (1 - d);
+          S.swing0 += (now - S.t0) / 1000 / swingT();
+          S.pulls++;
+          S.swing0 -= (now - S.t0) / 1000 / swingT();
+          S.lock = now + 200;
+          tone(160 + S.lift * 280, 0.16, 0.14);
+          if (d < 0.25) {
+            tone(760, 0.1, 0.07);
+            hint("Napakymppi!", true);
+          }
+          if (S.lift >= 1) {
+            S.lift = 1;
+            phase(1);
+          } else setMeter();
+        } else {
+          S.lift = Math.max(0, S.lift - PULL.miss);
+          S.lock = now + 500;
+          bump($("meter"), "nudge");
+          tone(80, 0.25, 0.2);
+          heckle("miss");
+        }
+      }
+      /* 2: kiilat */
+      const offBeat = (now) => {
+        const e = now - S.last,
+          k = Math.max(1, Math.round(e / S.beat));
+        return Math.abs(e - k * S.beat);
+      }; // ms lähimpään rytmin iskuun
+      function hit(i) {
+        const now = performance.now();
+        if (S.phase !== 1 || now < S.lock) return;
+        if (i < 0) {
+          S.lock = now + 250;
+          S.streak = 0;
+          S.beat = BEAT.slow;
+          S.last = now;
+          tone(70, 0.08, 0.1);
+          return;
+        }
+        if (full(i)) return;
+        const early = now - S.last < S.beat - BEAT.win,
+          d = offBeat(now);
+        let p;
+        if (early) {
+          p = BEAT.mash;
+          S.streak = 0;
+        } else if (d <= BEAT.sharp) {
+          p = BEAT.deep;
+          S.streak++;
+        } else if (d <= BEAT.win) p = BEAT.ok;
+        else {
+          p = BEAT.off;
+          S.streak = 0;
+        }
+        S.beat = Math.max(BEAT.fast, BEAT.slow - BEAT.step * S.streak);
+        S.last = now;
+        S.tick = 0;
+        S.lock = now + 60;
+        S.hits[i] = Math.min(1, S.hits[i] + p);
+        fx.hammer(i, now);
+        tone(
+          p === BEAT.deep ? 300 + S.streak * 22 : p === BEAT.ok ? 230 : 120,
+          0.07,
+          0.16,
+        );
+        if (early) {
+          hint("Liian hätäinen, odota rengasta!", true);
+          heckle("early");
+        } else if (p === BEAT.off) {
+          hint("Ohi rytmistä!", true);
+          heckle("off");
+        } else if (p === BEAT.deep && S.streak > 1) {
+          hint(`Napakka! Putki ${S.streak}`, true);
+          if (S.streak % 5 === 0) heckle("streak");
+        }
+        if (full(i)) {
+          if (Math.abs(lean()) > 1) {
+            S.hits[i] = 0.3;
+            hint("Teltta kallistuu! Lyö toiselta puolelta.", true);
+            tone(75, 0.35, 0.22);
+            heckle("lean", true);
+            bump($("pips"), "nudge");
+          } else if (S.hits.every((_, k) => full(k))) phase(2);
+        }
+        paint();
+      }
+      /* 3: narut */
+      function hold(i, on) {
+        const r = S.ropes[i];
+        if (S.phase !== 2 || r.ok) return;
+        if (on) {
+          if (!r.on) {
+            r.on = performance.now();
+            fx.rope(i);
+          }
+          return;
+        }
+        if (!r.on) return;
+        r.on = 0;
+        if (r.v >= S.rs[i].a && r.v <= S.rs[i].b) {
+          r.ok = true;
+          tone(440 + i * 60, 0.18, 0.12);
+          if (S.ropes.every((q) => q.ok)) phase(3);
+        } else {
+          hint(
+            r.v < S.rs[i].a
+              ? "Jäi löysälle, kiristä lisää."
+              : "Liian kireä, uudestaan.",
+            true,
+          );
+          heckle(r.v < S.rs[i].a ? "slack" : "tight");
+          r.v = 0;
+          tone(85, 0.15, 0.15);
+          bump(ropeB[i], "nudge");
+        }
+        paint();
+      }
+      /* 4: kamiina */
+      function feed() {
+        const now = performance.now();
+        if (S.phase !== 3 || now < S.woodLock) return;
+        S.woodLock = now + 180;
+        if (S.wood > STOVE.max - 1) {
+          bump($("gw"), "nudge");
+          hint("Pesä on täynnä!", true);
+          tone(80, 0.15, 0.15);
+          return;
+        }
+        S.wood++;
+        fx.log(now);
+        tone(120, 0.09, 0.16);
+      }
+      function blow() {
+        if (S.phase !== 3) return;
+        S.air = Math.min(1, S.air + STOVE.puff);
+        fx.blow(performance.now());
+        tone(260 + S.air * 200, 0.12, 0.05);
+      }
+      const spot = () => ({
+        w: 2.1 + 1.9 * S.heat,
+        a: 0.52 + 0.2 * Math.sin(S.st * 0.95 + S.wave),
+      }); // mitä tuli juuri nyt haluaa: kuumempi pesä syö enemmän puuta, veto vaihtelee
+      const near = (v, c, w) => {
+        const d = Math.abs(v - c) / w;
+        return d <= 1 ? 1 - 0.55 * d : Math.max(0.12, 0.45 - 0.2 * (d - 1));
+      }; // 1 keskellä, .45 vihreän reunalla
+      function burn(dt) {
+        S.st += dt;
+        const n = Math.floor(S.st / STOVE.gust[0]);
+        if (n > S.gusts) {
+          S.gusts = n;
+          const up = (n + S.side) % 2;
+          S.air = clamp(S.air + (up ? 1 : -1) * STOVE.gust[1]);
+          hint(up ? "Tuulenpuuska!" : "Veto katosi!", true);
+          tone(up ? 300 : 140, 0.35, 0.06);
+        }
+        const c = spot(),
+          w = S.wood,
+          o = S.air,
+          q =
+            near(w, c.w, STOVE.woodW) *
+            near(o, c.a, STOVE.airW) *
+            (w > 0 ? 1 : 0);
+        S.heat = clamp(
+          S.heat + dt * (q ** 1.3 / STOVE.s - (1 - q) * 0.012 * S.heat),
+        );
+        S.wood = Math.max(0, w - dt * STOVE.burn * (0.5 + o));
+        S.air = Math.max(0, o - dt * STOVE.leak);
+        S.smoke = w > c.w + STOVE.woodW ? 1 : 0;
+        S.q = q;
+        if (performance.now() > hintEnd) {
+          const dw = (w - c.w) / STOVE.woodW,
+            da = (o - c.a) / STOVE.airW;
+          $("hint").textContent =
+            dw > 1
+              ? "Liikaa puita, tuli tukehtuu."
+              : dw < -1
+                ? "Lisää puita!"
+                : da > 1
+                  ? "Tuhkat pöllyää, puhalla vähemmän."
+                  : da < -1
+                    ? "Puhalla!"
+                    : q > 0.75
+                      ? "Täyttä hehkua!"
+                      : "Lämpenee, hae keskikohtaa.";
+          S.bad =
+            Math.max(Math.abs(dw), Math.abs(da)) > 1.25 ? (S.bad || 0) + dt : 0;
+          if (S.bad > 1.1 && S.st > 2.5) {
+            S.bad = -2.5;
+            heckle(
+              dw > 1.25 ? "smoke" : da > 1.25 && dw > -1.25 ? "ash" : "cold",
+            );
+          }
+        }
+        if (S.heat >= 1) finish();
+      }
+      function update(now, dt) {
+        // joka ruudulla
+        if (!playing()) return;
+        if (S.phase === 0) {
+          const a = ((((now - S.t0) / 1000 / swingT() + S.swing0) % 2) + 2) % 2;
+          S.swing = a < 1 ? a : 2 - a;
+        }
+        if (S.phase === 1) {
+          const k = Math.floor((now - S.last) / S.beat);
+          if (k > S.tick) {
+            S.tick = k;
+            tone(880, 0.03, 0.03);
+          }
+        }
+        if (S.phase === 2)
+          S.ropes.forEach((r, i) => {
+            if (!r.on || r.ok) return;
+            const v = ((now - r.on) / 1000 / S.rs[i].t) ** 1.35;
+            if (v >= 1) {
+              r.v = 1;
+              hold(i, false);
+            } else r.v = Math.max(0, v);
+          });
+        if (S.phase === 3)
+          for (let t = Math.min(dt, 2); t > 0 && S.phase === 3; t -= 0.05)
+            burn(Math.min(t, 0.05)); // pienissä paloissa, jotta kamiina lämpenee hitaalla laitteella yhtä nopeasti
+        if (!playing()) return;
+        if (S.phase < 3 && elapsed() > (S.slowAt || 4000)) {
+          S.slowAt = elapsed() + 1800;
+          heckle("slow");
+        }
+        if (hintEnd && now > hintEnd) {
+          hintEnd = 0;
+          hint(`${S.phase + 1}/4 ${STEPS[S.phase]}: ${HINTS[S.phase]}`);
+        }
+        $("clock").textContent = fmt(elapsed());
+        live();
+      }
+      const zone = (i, c, w) => {
+        const z = $(i).querySelector("i");
+        z.style.left = (c - w) * 100 + "%";
+        z.style.width = w * 200 + "%";
+      };
+      function live() {
+        // mittarit
+        if (S.phase === 0)
+          $("meter").querySelector("b").style.left = S.swing * 100 + "%";
+        if (S.phase === 2)
+          ropeB.forEach((b, i) => {
+            b.querySelector("i").style.transform = `scaleY(${S.ropes[i].v})`;
+          });
+        if (S.phase === 3) {
+          $("gw").querySelector("b").style.left =
+            (S.wood / STOVE.max) * 100 + "%";
+          $("ga").querySelector("b").style.left = S.air * 100 + "%";
+          const c = spot();
+          zone("gw", c.w / STOVE.max, STOVE.woodW / STOVE.max);
+          zone("ga", c.a, STOVE.airW);
+        }
+      }
+      function paint() {
+        const best = store.get("tel_best3", 0);
+        $("best").textContent = best ? `Ennätys ${fmt(best)}` : "Ei ennätystä";
+        pipB.forEach((b, i) => {
+          b.querySelector("i").style.transform = `scaleY(${S.hits[i]})`;
+          b.classList.toggle("ok", full(i));
+          b.setAttribute(
+            "aria-label",
+            `Kiila ${i + 1}, ${sideOf(i) ? "oikea" : "vasen"} puoli, ${Math.round(S.hits[i] * 100)} %`,
+          );
+        });
+        ropeB.forEach((b, i) => {
+          const r = S.ropes[i];
+          b.classList.toggle("ok", r.ok);
+          b.querySelector("i").style.transform = `scaleY(${r.v})`;
+          b.querySelector("span").textContent = r.ok
+            ? "Kireä"
+            : "Naru " + (i + 1);
+        });
+      }
+      function finish() {
+        const t = elapsed(),
+          name = store.get("tyn_name", ""),
+          old = store.get("tel_best3", 0),
+          rec = !old || t < old;
+        S.splits.push(t);
+        S.time = t;
+        S.phase = "done";
+        G.classList.add("away");
+        $("redo").hidden = true;
+        $("toList").hidden = false;
+        if (rec) store.set("tel_best3", t);
+        paint();
+        fx.party();
+        try {
+          navigator.vibrate && navigator.vibrate([80, 40, 160]);
+        } catch (e) {}
+        [523, 659, 784, 1047].forEach((f, i) =>
+          later(() => tone(f, 0.25, 0.12), i * 120),
+        );
+        $("time").textContent = fmt(t);
+        $("score").hidden = false;
+        heckle("escape", true);
+        $("verdict").textContent =
+          t < TIERS[0]
+            ? "Kaira kesytetty!"
+            : t < TIERS[1]
+              ? "Tositoimissa tehty!"
+              : t < TIERS[2]
+                ? "Hyvin pystyssä!"
+                : t < TIERS[3]
+                  ? "Lämmin tuli lopulta."
+                  : "Kahvi ehti jäähtyä.";
+        $("rec").hidden = !rec;
+        $("split").textContent = S.splits
+          .map((x, i) => `${STEPS[i]} ${fmt(x - (S.splits[i - 1] || 0))}`)
+          .join(" · ");
+        $("place").textContent = "Tallennetaan listalle…";
+        myLast = { name, time: t };
+        save({ name, time: t }).then((l) => {
+          const i = l.findIndex((e) => e.name === name && e.time === t);
+          $("place").textContent =
+            i < 0 ? "Ei vielä top 10:een." : `Sija ${i + 1} top 10 -listalla.`;
+        });
+        later(() => {
+          S.phase = "end";
+          $("end").hidden = false;
+        }, 3600);
+      }
+      /* ohjaimet: painallus lasketaan heti sormen osuessa, näppäimistö toimii myös */
+      const press = (b, f) => {
+        b.onpointerdown = (e) => {
+          if (!e.button) f();
+        };
+        b.onclick = (e) => {
+          if (e.detail === 0) f();
+        };
+      };
+      press($("pull"), pull);
+      press($("wood"), feed);
+      press($("blow"), blow);
+      const pipB = S.hits.map((_, i) => {
+        const b = el("button");
+        b.append(el("i"), el("span", "", i + 1));
+        press(b, () => hit(i));
+        $("pips").append(b);
+        return b;
+      });
+      const ropeB = ROPES.map((r, i) => {
+        const b = el("button");
+        b.append(el("u"), el("i"), el("span"));
+        $("ropes").append(b);
+        b.onpointerdown = (e) => {
+          if (e.button) return;
+          try {
+            b.setPointerCapture(e.pointerId);
+          } catch (x) {}
+          hold(i, true);
+        };
+        b.onpointerup = b.onpointercancel = () => hold(i, false);
+        b.oncontextmenu = (e) => e.preventDefault();
+        b.onblur = () => hold(i, false);
+        b.onkeydown = (e) => {
+          if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+            e.preventDefault();
+            hold(i, true);
+          }
+        };
+        b.onkeyup = (e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            hold(i, false);
+          }
+        };
+        return b;
+      });
+      function setRopes() {
+        ropeB.forEach((b, i) => {
+          const r = S.rs[i],
+            z = b.querySelector("u");
+          z.style.bottom = r.a * 100 + "%";
+          z.style.height = (r.b - r.a) * 100 + "%";
+        });
+      }
+      $("c").onpointerdown = (e) => {
+        if (S.phase === 1 && !e.button) hit(fx.stakeAt(e.offsetX, e.offsetY));
+      };
+      addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !$("list").hidden) return shut();
+        if (e.repeat || !playing() || e.ctrlKey || e.metaKey || e.altKey)
+          return;
+        const n = +e.key,
+          free = e.target === document.body;
+        if (S.phase === 0 && free && e.key === " ") {
+          e.preventDefault();
+          pull();
+        } else if (S.phase === 1 && n >= 1 && n <= 8) hit(n - 1);
+        else if (S.phase === 2 && n >= 1 && n <= 4) hold(n - 1, true);
+        else if (S.phase === 3 && e.key === "1") feed();
+        else if (S.phase === 3 && e.key === "2") blow();
+      });
+      addEventListener("keyup", (e) => {
+        const n = +e.key;
+        if (S.phase === 2 && n >= 1 && n <= 4) hold(n - 1, false);
+      });
+      addEventListener("blur", () => S.ropes.forEach((_, i) => hold(i, false)));
+      $("redo").onclick = $("again").onclick = begin;
+      $("name").value = store.get("tyn_name", "");
+      $("name").oninput = () => {
+        $("nameErr").hidden = true;
+      };
+      $("form").onsubmit = (e) => {
+        e.preventDefault();
+        const n = $("name").value.trim();
+        if (!n) {
+          $("nameErr").hidden = false;
+          $("name").focus();
+          return;
+        }
+        store.set("tyn_name", n);
+        $("name").blur();
+        $("start").hidden = true;
+        begin();
+      };
+      let backTo;
+      const openList = (e) => {
+          backTo = e.currentTarget;
+          $("list").hidden = false;
+          load();
+          $("closeList").focus({ preventScroll: true });
+        },
+        shut = () => {
+          $("list").hidden = true;
+          backTo && backTo.focus();
+        };
+      $("toList").onclick =
+        $("endList").onclick =
+        $("startList").onclick =
+          openList;
+      $("closeList").onclick = shut;
+      // koko ruudulla näkyy paluunappi, Pelit-sivun sisällä valikko on jo pelin yläpuolella
+      if (window.top === window.self) {
+        $("back").hidden = false;
+        document.body.classList.add("solo");
+      }
+      /* ===== GRAFIIKKA: maisema ja hahmot samat kuin tynnyripelissä ===== */
+      const fx = (() => {
+        const cv = $("c"),
+          g = cv.getContext("2d");
+        let W = 0,
+          H = 0,
+          FH = 0,
+          pad = 0,
+          flames = [],
+          parts = [],
+          last = 0,
+          shake = 0,
+          cam = 0,
+          raise = 0,
+          open = 0;
+        let res = 1,
+          slow = 0,
+          fast = 0;
+        const size = () => {
+          const d = Math.min(2, devicePixelRatio || 1) * res;
+          W = cv.clientWidth;
+          FH = cv.clientHeight;
+          pad = $("panel").offsetHeight;
+          H = FH - pad;
+          cv.width = W * d;
+          cv.height = FH * d;
+          g.setTransform(d, 0, 0, d, 0, 0);
+        };
+        addEventListener("resize", size);
+        const EX = 0.505,
+          EY = 0.54,
+          SY = 0.5,
+          FY = 0.622;
+        let FX = EX - 0.29; // nuotio teltan vieressä
+        const R = Math.random,
+          puffs = {};
+        function puff(c) {
+          if (!puffs[c]) {
+            const o = (puffs[c] = document.createElement("canvas"));
+            o.width = o.height = 64;
+            const x = o.getContext("2d"),
+              G = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+            G.addColorStop(0, c);
+            G.addColorStop(0.35, c + "b0");
+            G.addColorStop(1, c + "00");
+            x.fillStyle = G;
+            x.fillRect(0, 0, 64, 64);
+          }
+          return puffs[c];
+        }
+        // maisema: 0..1-koordinaatit videokuvassa -> ruutu
+        function view() {
+          const s = (Math.max(W, H) + 24) * zoom,
+            sw = (W + 24) / s,
+            sh = Math.min(1, (H + 24) / s),
+            sx = Math.max(0, Math.min(1 - sw, EX - sw / 2)),
+            sy = Math.max(0, Math.min(1 - sh, EY - SY * sh));
+          return {
+            s,
+            sw,
+            sh,
+            sx,
+            sy,
+            X: (a) => -12 + (a - sx) * s,
+            Y: (a) => -12 + (a - sy) * s,
+          };
+        }
+        const zoom = 1,
+          Q = () => Math.min(H, W * 1.08),
+          fireX = () => view().X(FX),
+          fireY = () => view().Y(FY),
+          fk = () => view().s * 0.00102,
+          ph = (y) => view().s * (0.142 + (y - 0.712) * 0.62);
+        /* --- piirretty maisema: sama metsä, 0..1-koordinaatit --- */
+        const seed = ((a) => () => {
+            a = (a * 1664525 + 1013904223) >>> 0;
+            return a / 4294967296;
+          })(20261),
+          mk = (w, h) => {
+            const o = document.createElement("canvas");
+            o.width = w;
+            o.height = h;
+            return o;
+          };
+        // lumisia kuusia: [yö, tulen valaisema]
+        const spruce = Array.from({ length: 6 }, (_, n) => {
+          const w = 190,
+            h = 420,
+            slim = 0.62 + seed() * 0.38,
+            tiers = 15 + Math.floor(seed() * 5),
+            br = [];
+          for (let i = 0; i < tiers; i++) {
+            const t = (i + 0.4) / tiers,
+              y = 14 + t * (h - 50),
+              half = (6 + t * 78) * slim * (0.82 + seed() * 0.32);
+            for (const s of [-1, 1])
+              for (let k = 0; k < 3; k++)
+                br.push({
+                  y: y + k * 5 - 4 + seed() * 7,
+                  s,
+                  l: half * (1 - k * 0.24) * (0.86 + seed() * 0.25),
+                  d: 15 + t * 17 + seed() * 9,
+                });
+          }
+          return [
+            ["#0e1b20", "#16282d", "#6d878c", "#9db4b7"],
+            ["#2b1206", "#6b2c0c", "#f08a34", "#ffc476"],
+          ].map((c) => {
+            const o = mk(w, h),
+              x = o.getContext("2d");
+            x.translate(w / 2, 0);
+            x.fillStyle = c[0];
+            x.fillRect(-4, h - 60, 8, 60);
+            x.beginPath();
+            x.moveTo(0, 4);
+            x.lineTo(46 * slim, h - 34);
+            x.lineTo(-46 * slim, h - 34);
+            x.fill();
+            br.forEach((b, i) => {
+              const X = b.s * b.l,
+                Y = b.y + b.d;
+              x.fillStyle = c[i % 3 ? 0 : 1];
+              x.beginPath();
+              x.moveTo(0, b.y - 9);
+              x.quadraticCurveTo(X * 0.55, b.y, X, Y);
+              x.quadraticCurveTo(X * 0.5, Y + 3, 0, b.y + 20);
+              x.fill();
+              const th = 5 + b.l * 0.13;
+              x.fillStyle = c[i % 4 ? 2 : 3];
+              x.globalAlpha = 0.34 + 0.4 * seed();
+              x.beginPath();
+              x.moveTo(X * 0.12, b.y);
+              x.quadraticCurveTo(X * 0.6, b.y - 1, X * 0.99, Y - 1);
+              x.quadraticCurveTo(
+                X * 0.72,
+                Y + th * 0.35,
+                X * 0.5,
+                b.y + th + b.d * 0.35,
+              );
+              x.quadraticCurveTo(X * 0.34, b.y + th * 0.5, X * 0.12, b.y);
+              x.fill();
+              if (i % 2) {
+                x.globalAlpha = 0.5;
+                x.beginPath();
+                x.ellipse(
+                  X * (0.45 + 0.4 * seed()),
+                  b.y + b.d * 0.6,
+                  4 + b.l * 0.1,
+                  2.5 + b.l * 0.035,
+                  b.s * 0.45,
+                  0,
+                  7,
+                );
+                x.fill();
+              }
+              x.globalAlpha = 1;
+            });
+            x.fillStyle = c[3];
+            x.beginPath();
+            x.ellipse(0, 8, 3, 8, 0, 0, 7);
+            x.fill();
+            return o;
+          });
+        });
+        const trees = [];
+        for (let row = 0; row < 3; row++)
+          for (const s of [-1, 1])
+            for (let i = 0; i < 17; i++) {
+              const t = (i + seed() * 0.8) / 16.5,
+                d = 0.055 + 0.03 * row + t * 0.52;
+              trees.push({
+                x: EX + s * d,
+                y: 0.545 + 0.032 * t - 0.006 * row + (s < 0 ? 0.004 : 0),
+                h:
+                  (s < 0 ? 0.075 + 0.25 * t : 0.075 + 0.43 * t ** 1.15) *
+                  (0.72 + seed() * 0.42),
+                k: Math.floor(seed() * 6),
+                f: seed() < 0.5 ? -1 : 1,
+                w: seed() * 7,
+                d,
+              });
+            }
+        trees.sort((a, b) => (a.d * a.h === b.d * b.h ? 0 : a.h - b.h));
+        // maa: luminen metsäaukio, painanteita, varpuja ja jälkiä teltalle
+        const land = mk(1500, 1560),
+          L0 = 0.53;
+        {
+          const x = land.getContext("2d"),
+            X = (a) => a * 1500,
+            Y = (b) => ((b - L0) / 0.48) * 720,
+            gr = x.createLinearGradient(0, Y(0.54), 0, 720);
+          gr.addColorStop(0, "#4d6067");
+          gr.addColorStop(0.25, "#62767c");
+          gr.addColorStop(1, "#3c4c54");
+          x.fillStyle = gr;
+          x.beginPath();
+          x.moveTo(0, Y(0.565));
+          for (let i = 0; i <= 30; i++) {
+            const a = i / 30;
+            x.lineTo(
+              X(a),
+              Y(0.546 + Math.abs(a - EX) * 0.03 + Math.sin(i * 2.1) * 0.002),
+            );
+          }
+          x.lineTo(1500, 1560);
+          x.lineTo(0, 1560);
+          x.fill();
+          const E = (c, o, a, y, w, h) => {
+            x.globalAlpha = o;
+            x.fillStyle = c;
+            x.beginPath();
+            x.ellipse(X(a), Y(y), w, h, 0, 0, 7);
+            x.fill();
+          };
+          for (let i = 0; i < 90; i++) {
+            const t = (i + seed()) / 90,
+              y = 0.56 + t * t * 0.98,
+              a = seed(),
+              w = (30 + 190 * t) * (0.6 + seed() * 0.8),
+              h = w * 0.13;
+            E("#2b3b42", 0.2, a, y + (h / 1500) * 0.9, w, h);
+            E("#8ca2a8", 0.2, a, y, w * 0.94, h * 0.8);
+          } // kinokset
+          for (let i = 0; i < 2600; i++) {
+            const t = seed(),
+              y = 0.555 + t * t;
+            E(
+              seed() < 0.55 ? "#a2b6ba" : "#27373e",
+              0.1 + seed() * 0.25,
+              seed(),
+              y,
+              1 + t * 5 * seed(),
+              0.6 + t * 1.8 * seed(),
+            );
+          }
+          for (let i = 0; i < 70; i++) {
+            const t = seed(),
+              y = 0.6 + t * t * 0.9,
+              s = 5 + t * 30,
+              a = X(seed());
+            x.globalAlpha = 0.55;
+            x.strokeStyle = "#22302a";
+            x.lineWidth = 0.8 + t * 2.4;
+            for (let k = -2; k < 3; k++) {
+              x.beginPath();
+              x.moveTo(a + k * s * 0.12, Y(y));
+              x.quadraticCurveTo(
+                a + k * s * 0.2,
+                Y(y) - s * 0.6,
+                a + k * s * 0.45,
+                Y(y) - s * (1 - 0.1 * Math.abs(k)),
+              );
+              x.stroke();
+            }
+          } // varvut lumen läpi
+          for (const [a0, a1, y0, y1] of [
+            [0.2, 0.42, 0.63, 0.7],
+            [0.74, 0.6, 0.63, 0.7],
+            [0.3, 0.47, 1.02, 0.79],
+          ])
+            for (let i = 0; i < 16; i++) {
+              const q = i / 15,
+                y = y0 + (y1 - y0) * q,
+                s = 3 + (y - 0.6) * 26;
+              E(
+                "#22323a",
+                0.5,
+                a0 +
+                  (a1 - a0) * q +
+                  (i % 2 ? 0.006 : -0.006) * (0.6 + (y - 0.6) * 4),
+                y,
+                s * 1.5,
+                s * 0.7,
+              );
+            } // jalanjäljet
+          x.globalAlpha = 1;
+        }
+        // metsän reuna tien molemmin puolin
+        const edge = [
+          [-0.1, 0.58, 0.15],
+          [-0.17, 0.588, 0.22],
+          [-0.25, 0.596, 0.3],
+          [-0.33, 0.612, 0.36],
+          [-0.35, 0.69, 0.44],
+          [-0.47, 0.7, 0.52],
+          [-0.58, 0.73, 0.62],
+          [0.1, 0.578, 0.16],
+          [0.17, 0.587, 0.24],
+          [0.26, 0.594, 0.31],
+          [0.35, 0.604, 0.37],
+          [0.43, 0.65, 0.46],
+          [0.55, 0.69, 0.58],
+        ].map(([d, y, h], i) => ({
+          x: EX + d,
+          y,
+          h,
+          d: Math.abs(d + 0.2) + 0.04,
+          k: i % 6,
+          f: i % 2 ? 1 : -1,
+          w: i * 1.7,
+        }));
+        // kuusikko jatkuu aukion takana, missä tynnyripelissä on tie
+        for (let i = 0; i < 30; i++) {
+          const a = ((i % 15) + seed() * 0.8) / 14.5 - 0.5,
+            b = i < 15 ? 0 : 1;
+          edge.push({
+            x: EX + a * 0.74,
+            y: 0.553 + b * 0.017 + seed() * 0.012,
+            h: 0.14 + b * 0.07 + seed() * 0.1 + Math.abs(a) * 0.1,
+            d: Math.abs(a + 0.3) * 0.7 + 0.12,
+            k: Math.floor(seed() * 6),
+            f: seed() < 0.5 ? 1 : -1,
+            w: seed() * 7,
+          });
+        }
+        edge.sort((a, b) => a.y - b.y);
+        const stars = Array.from({ length: 90 }, () => [
+          seed(),
+          seed() * 0.48,
+          seed(),
+        ]);
+        function treeAt(k, f, X, Y, h, sway, lit) {
+          const w = (h * 190) / 420;
+          if (X + w < -20 || X - w > W + 20) return;
+          g.save();
+          g.transform(f, 0, -sway, 1, X, Y);
+          g.drawImage(spruce[k][0], -w / 2, -h, w, h);
+          if (lit > 0.04) {
+            g.globalAlpha = Math.min(1, lit);
+            g.drawImage(spruce[k][1], -w / 2, -h, w, h);
+          }
+          g.restore();
+        }
+        function world(now) {
+          const v = view(),
+            f = 0.82 + 0.1 * Math.sin(now / 90) + 0.08 * Math.sin(now / 41),
+            G = g.createLinearGradient(0, v.Y(0), 0, v.Y(0.56));
+          FX = EX - Math.min(0.29, (W * 0.4) / v.s);
+          G.addColorStop(0, "#0a1522");
+          G.addColorStop(0.55, "#1b3440");
+          G.addColorStop(1, "#3c575c");
+          g.fillStyle = G;
+          g.fillRect(-20, -20, W + 40, FH + 40);
+          g.fillStyle = "#fff";
+          stars.forEach((s) => {
+            g.globalAlpha =
+              (0.25 + 0.6 * s[2]) *
+              (0.6 + 0.4 * Math.sin(now / 600 + s[2] * 40));
+            const r = 0.5 + s[2] * 1.1;
+            g.fillRect(v.X(s[0]), v.Y(s[1]), r, r);
+          });
+          const c = now % 17000;
+          if (c < 700 && !calm) {
+            const a = c / 700,
+              X = v.X(0.7 - 0.3 * a),
+              Y = v.Y(0.1 + 0.12 * a);
+            g.globalAlpha = Math.sin(a * Math.PI) * 0.9;
+            g.strokeStyle = "#fff";
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.moveTo(X, Y);
+            g.lineTo(X + 38, Y - 15);
+            g.stroke();
+          }
+          g.globalAlpha = 1;
+          // usva puiden takana
+          for (let i = 0; i < 4; i++) {
+            const x = ((i * 0.31 + (now / 90000) * (1 + i * 0.2)) % 1.5) - 0.25,
+              r = v.s * 0.2;
+            g.globalAlpha = 0.16;
+            g.drawImage(
+              puff("#86a0a6"),
+              v.X(x) - r * 1.6,
+              v.Y(0.52) - r * 0.35,
+              r * 3.2,
+              r * 0.7,
+            );
+          }
+          g.globalAlpha = 1;
+          trees.forEach((t) => {
+            const d = Math.hypot(t.x - FX, (t.y - t.h * 0.4 - FY + 0.05) * 0.8);
+            treeAt(
+              t.k,
+              t.f,
+              v.X(t.x),
+              v.Y(t.y),
+              v.s * t.h,
+              calm
+                ? 0
+                : Math.sin(now / 1300 + t.x * 9 + t.w * 0.3) * 0.012 +
+                    Math.sin(now / 610 + t.w) * 0.006,
+              (0.035 / (d * d * 9 + 0.03)) * f * 0.62,
+            );
+          });
+          g.drawImage(land, v.X(0), v.Y(L0), v.s, v.s * 1.04);
+          edge.forEach((t) => {
+            const X = v.X(t.x),
+              h = v.s * t.h,
+              w = (h * 190) / 420;
+            g.fillStyle = "#0003";
+            g.beginPath();
+            g.ellipse(X, v.Y(t.y), w * 0.42, w * 0.09, 0, 0, 7);
+            g.fill();
+            treeAt(
+              t.k,
+              t.f,
+              X,
+              v.Y(t.y) + 2,
+              h,
+              calm ? 0 : Math.sin(now / 1300 + t.w) * 0.012,
+              (0.05 / (t.d * t.d * 9 + 0.05)) * f * 0.5,
+            );
+          });
+          // tulen kajo lumella
+          const k = fk();
+          g.save();
+          g.translate(fireX(), fireY());
+          g.scale(1, 0.42);
+          const q = g.createRadialGradient(
+            0,
+            0,
+            2,
+            0,
+            0,
+            (260 + 150 * heat) * k * f,
+          );
+          q.addColorStop(0, "rgba(255,150,50,.75)");
+          q.addColorStop(0.35, "rgba(235,95,20,.3)");
+          q.addColorStop(1, "rgba(200,60,0,0)");
+          g.globalCompositeOperation = "lighter";
+          g.fillStyle = q;
+          g.beginPath();
+          g.arc(0, 0, (260 + 150 * heat) * k, 0, 7);
+          g.fill();
+          g.restore();
+        }
+        const heat = 0.12;
+        function glow(now) {
+          const k = fk(),
+            f = 0.8 + 0.12 * Math.sin(now / 90) + 0.08 * Math.sin(now / 37),
+            r = (150 + 110 * heat) * k * f,
+            x = fireX(),
+            y = fireY() - 24 * k,
+            G = g.createRadialGradient(x, y, 1, x, y, r);
+          G.addColorStop(0, "rgba(255,140,40,.6)");
+          G.addColorStop(0.4, "rgba(230,80,15,.22)");
+          G.addColorStop(1, "rgba(200,50,0,0)");
+          g.globalCompositeOperation = "lighter";
+          g.fillStyle = G;
+          g.fillRect(-20, -20, W + 40, FH + 40);
+          g.globalCompositeOperation = "source-over";
+        }
+        function ring() {
+          const k = fk(),
+            x = fireX(),
+            y = fireY();
+          g.fillStyle = "#0005";
+          g.beginPath();
+          g.ellipse(x, y + 9 * k, 64 * k, 15 * k, 0, 0, 7);
+          g.fill();
+          [
+            [-18, 4, -0.5],
+            [18, 4, 0.5],
+            [0, 7, 0.06],
+          ].forEach(([dx, dy, a]) => {
+            g.save();
+            g.translate(x + dx * k, y + dy * k);
+            g.rotate(a);
+            g.fillStyle = "#3a2113";
+            g.fillRect(-32 * k, -5 * k, 64 * k, 10 * k);
+            g.fillStyle = "#6b4224";
+            g.fillRect(-32 * k, -5 * k, 64 * k, 4 * k);
+            g.fillStyle = "#b98a55";
+            g.beginPath();
+            g.ellipse(32 * k, 0, 3 * k, 5 * k, 0, 0, 7);
+            g.fill();
+            g.restore();
+          });
+          for (let i = 0; i < 11; i++) {
+            const a = Math.PI * (i / 10),
+              X = x + Math.cos(a) * 56 * k,
+              Y = y + (4 + Math.sin(a) * 13) * k,
+              w = (9 + ((i * 5) % 4)) * k,
+              h = (7 + ((i * 3) % 3)) * k;
+            g.fillStyle = "#26343b";
+            g.beginPath();
+            g.ellipse(X, Y, w, h, 0, 0, 7);
+            g.fill();
+            g.fillStyle = "#5f747b";
+            g.beginPath();
+            g.ellipse(X - 1 * k, Y - 1.6 * k, w * 0.82, h * 0.72, 0, 0, 7);
+            g.fill();
+            g.globalAlpha = 0.55;
+            g.fillStyle = "#ff9a45";
+            g.beginPath();
+            g.ellipse(
+              X + (x - X) * 0.09,
+              Y - h * 0.55,
+              w * 0.5,
+              h * 0.25,
+              0,
+              0,
+              7,
+            );
+            g.fill();
+            g.globalAlpha = 1;
+          }
+        }
+        function flicker(dt) {
+          // liekit elävät nuotion omissa mitoissa
+          const k = fk(),
+            n = 70 * dt;
+          for (let i = 0; i < 20 && (i + 1 <= n || R() < n - i); i++) {
+            const o = (R() - 0.5) * 2;
+            flames.push({
+              x: o * 48,
+              y: 6 - R() * 8,
+              vx: -o * 20,
+              vy: -(55 + R() * 80) * (1 - 0.45 * Math.abs(o)),
+              r: (9 + R() * 13) * (1 - 0.3 * Math.abs(o)),
+              l: 0.45 + R() * 0.5,
+              front: R() < 0.42,
+              c: ["#ffcf6a", "#ff8a24", "#f0520f", "#c9300a"][rnd(4)],
+            });
+          }
+          if (R() < dt * 7)
+            parts.push({
+              x: fireX() + (R() - 0.5) * 50 * k,
+              y: fireY() - 40 * k,
+              vx: (R() - 0.5) * 50 * k,
+              vy: -(60 + R() * 110) * k,
+              r: 1.2,
+              c: "#ffb54a",
+              l: 1 + R(),
+              g: -10,
+              k: 3,
+            });
+          flames = flames.filter((q) => (q.l -= dt) > 0);
+          flames.forEach((q) => {
+            q.m = q.m || q.l + dt;
+            q.x += q.vx * dt;
+            q.y += q.vy * dt;
+          });
+        }
+        function fire(front) {
+          const k = fk(),
+            X = fireX(),
+            Y = fireY();
+          g.globalCompositeOperation = "lighter";
+          flames.forEach((q) => {
+            if (q.front !== front) return;
+            const o = q.l / q.m,
+              r = q.r * (0.5 + o) * k;
+            g.globalAlpha = Math.min(1, o * 1.1) * (front ? 0.5 : 0.8);
+            g.drawImage(
+              puff(q.c),
+              X + q.x * k - r,
+              Y + q.y * k - r * 1.35,
+              r * 2,
+              r * 2.7,
+            );
+          });
+          g.globalAlpha = 1;
+          g.globalCompositeOperation = "source-over";
+        }
+        /* --- porukka: 0 ja 1 pystyttäjät, 2 makkaranpaistaja, 3 kahvinjuoja --- */
+        const CREW = [
+          {
+            j: "#5a7442",
+            d: "#3d5230",
+            t: "#2f3a33",
+            hat: "#e0692a",
+            k: "pipo",
+            beard: "#6b4326",
+          },
+          {
+            j: "#8a5a34",
+            d: "#6b4426",
+            t: "#33302b",
+            hat: "#4d6138",
+            k: "lippis",
+          },
+          {
+            j: "#3f6480",
+            d: "#2d4a61",
+            t: "#2b2f36",
+            hat: "#7a5a3c",
+            k: "karva",
+            beard: "#3a2a20",
+          },
+          {
+            j: "#a8402e",
+            d: "#7c2c20",
+            t: "#30343a",
+            hat: "#1f2a33",
+            k: "pipo",
+            beard: "#b9793f",
+          },
+        ];
+        // yleisö: [vaakapaikka -1..1, syvyys, puuha]
+        const EXTRA = [
+          [0.33, 0.598, "talk"],
+          [0.43, 0.6, "talk2"],
+          [0.92, 0.627, "film"],
+          [-0.42, 0.6, "warm"],
+          [-0.3, 0.597, "kuksa"],
+          [0.6, 0.628, "dance"],
+          [0.12, 0.592, "talk"],
+          [-0.06, 0.592, "film"],
+        ];
+        {
+          const J = [
+              "#5a7442",
+              "#8a5a34",
+              "#3f6480",
+              "#a8402e",
+              "#6d6a3a",
+              "#4b4f7a",
+              "#8c7a4c",
+              "#39695e",
+            ],
+            Hs = [
+              "#d9a032",
+              "#e0692a",
+              "#1f2a33",
+              "#4d6138",
+              "#b23a48",
+              "#e6dfcf",
+              "#7a5a3c",
+            ],
+            K = ["pipo", "lippis", "karva"],
+            B = ["#6b4326", , "#3a2a20", , "#b9793f", , "#c9c2b6"];
+          EXTRA.forEach((_, i) =>
+            CREW.push({
+              j: J[(i * 3 + 1) % 8],
+              d: "#00000055",
+              t: ["#2f3a33", "#30343a", "#33302b"][i % 3],
+              hat: Hs[(i * 2) % 7],
+              k: K[(i * 5) % 3],
+              beard: B[i % 7],
+            }),
+          );
+        }
+        // Leirin telttaneuvonta, kun mitään erityistä ei tapahdu. Samat puhujat kuin TAUNT-listassa.
+        const CHAT = [
+          ["A:Onko tuo suorassa?", "P:Maa on vinossa."],
+          ["A:Ennen tämä tehtiin silmät kiinni.", "P:Siltä se näytti."],
+          ["A:Missä ohjeet?", "B:Sytykkeinä."],
+          ["K:Montako kiilaa siinä on?", "A:Kahdeksan, jos löytyy."],
+          ["T:Auttaisitko?", "K:Kahvi on kesken."],
+          ["A:Minun nukkumapaikka on kamiinan vieressä.", "B:Minun on kotona."],
+          ["A:Pakkanen kiristyy.", "P:Kiristäis narutki."],
+          ["A:Kuka on kipinävuorossa?", "B:Se joka kysyy."],
+          ["A:Kaksi tekee, kymmenen neuvoo.", "B:Oikea miehitys."],
+          ["A:Puolijoukkue on muuten 12 henkeä.", "B:Ja yksi vasara."],
+          ["A:Se on nuija, ei vasara.", "T:Nuijia täällä riittää."],
+          [
+            "A:Tarkalleen ottaen se on keppi.",
+            "V:Tarkalleen ottaen ole hiljaa.",
+          ],
+          ["A:Minä tekisin tuon toisin.", "T:Tee.", "A:En minä nyt."],
+          ["A:Saanko antaa yhden neuvon?", "V:Se olis kahdeksas."],
+          ["K:Hyvin menee.", "T:Kiitos!", "K:Puhuin kahvista."],
+          [
+            "A:Lapissa tämä tehtäis hanskat kädessä.",
+            "B:Täällä ollaan Lapissa.",
+          ],
+          ["A:Olin armeijassa telttamestari.", "B:Olit sotilaskodissa."],
+          ["A:Tuliko luettua käyttöohje?", "T:Tuli luettua sinut."],
+          ["P:Makkara on valmis.", "A:Teltta ei.", "P:Prioriteetit."],
+          ["A:Näytät ammattilaiselta.", "V:No kiitos.", "A:Kauempaa."],
+          ["A:Onko tämä nopein aika?", "B:On, jos kalenteria käyttää."],
+          ["A:Teoriassahan tuo on helppoa.", "T:Tule teorian kanssa tänne."],
+        ];
+        let sayI = -1,
+          sayT = "",
+          sayEnd = 0,
+          nextSay = 0,
+          deck = [],
+          lines = [],
+          who = {};
+        const say = (i, t, ms = 1900) => {
+          sayI = i;
+          sayT = t;
+          sayEnd = performance.now() + ms;
+        };
+        function person(X, Y, h, P, o) {
+          const k = h / 100,
+            L = (c, w, ...a) => {
+              g.strokeStyle = c;
+              g.lineWidth = w;
+              g.beginPath();
+              g.moveTo(a[0], a[1]);
+              a.length > 4
+                ? g.quadraticCurveTo(a[2], a[3], a[4], a[5])
+                : g.lineTo(a[2], a[3]);
+              g.stroke();
+            },
+            E = (c, x, y, a, b, r = 0) => {
+              g.fillStyle = c;
+              g.beginPath();
+              g.ellipse(x, y, a, b, r, 0, 7);
+              g.fill();
+            };
+          g.save();
+          g.translate(X, Y);
+          g.fillStyle = "#0004";
+          g.beginPath();
+          g.ellipse(0, 0, 20 * k, 4.5 * k, 0, 0, 7);
+          g.fill();
+          g.translate(0, -(o.jump || 0) * k);
+          g.scale(k * (o.dir || 1), k);
+          g.lineCap = "round";
+          g.lineJoin = "round";
+          const hip = o.sit
+              ? -20
+              : o.crouch
+                ? -19
+                : -43 + Math.abs(Math.sin(o.ph || 0)) * (o.walk ? 2.5 : 0),
+            lean = o.crouch ? 12 : o.lean || 0,
+            sx = lean,
+            sy = hip - (o.crouch ? 22 : 32) + (o.breath || 0),
+            hx = sx + 2 + (o.crouch ? 5 : 0),
+            hy = sy - 14;
+          // jalat
+          for (const s of [1, -1]) {
+            const a = (o.ph || 0) + (s < 0 ? Math.PI : 0),
+              c = s > 0 ? "#1c2224" : P.t;
+            let fx = s * 7,
+              fy = 0,
+              kx = s * 7 + 3,
+              ky = hip / 2;
+            if (o.sit) {
+              kx = 17 + s * 2;
+              ky = hip - 3;
+              fx = 20 + s * 4;
+            } else if (o.crouch) {
+              kx = 14 + s * 3;
+              ky = hip + 3;
+              fx = 2 + s * 7;
+            } else if (o.walk) {
+              fx = Math.sin(a) * 17;
+              fy = -Math.max(0, Math.cos(a)) * 9;
+              kx = fx * 0.5 + 6;
+              ky = hip / 2 + fy * 0.4;
+            } else if (o.kick && s > 0) {
+              fx = -26;
+              fy = -20;
+              kx = -10;
+              ky = hip / 2 - 6;
+            }
+            L(c, 11, 0, hip, kx, ky, fx, fy - 4);
+            E("#15100c", fx + 3, fy - 3, 7.5, 4.2);
+          }
+          // takakäsi, vartalo, etukäsi
+          const arm = (t, c) => {
+            const mx = (sx + t[0]) / 2 + (t[1] > sy ? -5 : 4),
+              my = (sy + 5 + t[1]) / 2 + 5;
+            L(c, 8, sx, sy + 5, mx, my, t[0], t[1]);
+            E("#e2ad86", t[0], t[1], 4.4, 4.4);
+          };
+          const H = o.hands || [
+            [sx + 7, hip + 2],
+            [sx - 7, hip + 2],
+          ];
+          arm(H[1], P.d);
+          L(P.d, 25, 0, hip - 3, sx, sy + 8);
+          L(P.j, 21, 1, hip - 4, sx + 1, sy + 8);
+          E(P.d, 3 + lean * 0.4, hip - 14, 3.4, 2.6);
+          E(P.d, -4 + lean * 0.6, sy + 13, 3.8, 2.6);
+          L("#0005", 2, sx + 4, sy + 6, 5, hip - 4);
+          // pää
+          E("#e2ad86", hx, hy, 10.5, 11);
+          if (P.beard) {
+            g.fillStyle = P.beard;
+            g.beginPath();
+            g.ellipse(hx + 2, hy + 4, 9.6, 8.5, 0, -0.15, Math.PI + 0.3);
+            g.fill();
+          }
+          E("#1a120d", hx + 6, hy - 1, 1.4, o.blink ? 0.4 : 1.8);
+          E("#d2936c", hx + 10, hy + 2, 2.6, 2.2);
+          if (o.mouth) E("#5a1e14", hx + 6, hy + 6.5, 2.8, 3.4);
+          g.save();
+          g.translate(hx, hy - (o.hat || 0));
+          g.rotate((o.hat || 0) * 0.05);
+          g.fillStyle = P.hat;
+          g.beginPath();
+          if (P.k === "lippis") {
+            g.ellipse(0, -3, 11, 10, 0, Math.PI, 0);
+            g.fill();
+            g.fillRect(4, -5, 15, 3.2);
+          } else if (P.k === "karva") {
+            g.ellipse(0, -4, 12, 10, 0, Math.PI, 0);
+            g.fill();
+            E("#a98a66", 0, -4, 13, 4);
+            E(P.hat, -9, 4, 4.2, 8);
+          } else {
+            g.ellipse(0, -3, 11.5, 12, 0, Math.PI, 0);
+            g.fill();
+            g.fillStyle = "#0003";
+            g.fillRect(-11.5, -6, 23, 4.5);
+            E("#f2ead8", 0, -16, 3.6, 3.6);
+          }
+          g.restore();
+          g.lineCap = "butt";
+          g.restore();
+        }
+        let bubble = null;
+        function cast(l) {
+          lines = [...l];
+          const a = 4 + rnd(8);
+          who = {
+            P: 2,
+            K: 3,
+            T: 0,
+            V: 1,
+            A: a,
+            B: 4 + ((a - 4 + 1 + rnd(7)) % 8),
+          };
+        }
+        function crowd(now) {
+          const v = view(),
+            half = Math.min(W / 2, v.s * 0.42),
+            party = S.phase === "done" || S.phase === "end",
+            busy = S.phase !== "menu";
+          const list = [
+            [
+              fireY(),
+              () => {
+                glow(now);
+                ring();
+                fire(false);
+                fire(true);
+              },
+            ],
+          ];
+          CREW.forEach((P, i) => {
+            if (i < 2) return;
+            const near = i < 4,
+              q = {
+                breath: Math.sin(now / 600 + i * 2) * 0.7,
+                blink: (now / 1000 + i * 1.7) % 3.4 < 0.13,
+              },
+              k0 = fk();
+            let X,
+              Y,
+              h,
+              j = "";
+            if (near) {
+              X = fireX() + (i === 2 ? -1 : 1) * 78 * k0;
+              Y = fireY() + 10 * k0;
+              h = ph(FY) * 1.05;
+              q.sit = !party;
+              q.dir = i === 2 ? 1 : -1;
+              const s = Math.max(0, Math.sin(now / 1500)) ** 6;
+              q.hands =
+                i === 2
+                  ? [
+                      [24, -36],
+                      [17, -31],
+                    ]
+                  : [
+                      [16 - 6 * s, -34 - 22 * s],
+                      [10, -30],
+                    ];
+            } else {
+              const E = EXTRA[i - 4],
+                w = now / 700 + i * 1.9;
+              j = E[2];
+              {
+                const L = [-0.42, -0.3, -0.06, 0.12],
+                  n = L.indexOf(E[0]),
+                  m = [0.33, 0.43, 0.6, 0.92].indexOf(E[0]),
+                  side = n >= 0 ? -(0.97 - 0.13 * n) : 0.58 + 0.13 * m;
+                X =
+                  W / 2 +
+                  (E[0] + (side - E[0]) * clamp(raise * 1.4 - 0.2)) * half;
+              }
+              Y = v.Y(E[1]);
+              h = ph(E[1]);
+              q.dir = E[0] > 0 ? -1 : 1;
+              if (j === "warm") {
+                q.dir = -1;
+                q.hands = [
+                  [19, -58 + Math.sin(w) * 1.5],
+                  [16, -54],
+                ];
+              } else if (j === "film")
+                q.hands = [
+                  [19, -82],
+                  [15, -76],
+                ];
+              else if (j === "kuksa") {
+                const s = Math.max(0, Math.sin(now / 1400 + i)) ** 6;
+                q.hands = [
+                  [14 - 4 * s, -56 - 26 * s],
+                  [-7, -41],
+                ];
+              } else if (j === "dance") {
+                q.jump = calm ? 0 : Math.abs(Math.sin(now / 230)) * 3;
+                q.lean = Math.sin(now / 460) * 5;
+                q.hands = [
+                  [15, -70 + Math.sin(now / 230) * 10],
+                  [-15, -70 - Math.sin(now / 230) * 10],
+                ];
+              } else {
+                q.dir = j === "talk" ? 1 : -1;
+                q.hands = [
+                  [17, -58 + Math.sin(w * 2.2) * 6],
+                  [-6, -41],
+                ];
+              }
+            }
+            if (party) {
+              const w = now / 120 + i * 1.3;
+              q.jump = calm ? 0 : Math.abs(Math.sin(w)) * 14;
+              q.hands = [
+                [18 + Math.sin(w) * 4, -104],
+                [-14 - Math.sin(w) * 4, -104],
+              ];
+              q.mouth = 1;
+            }
+            if (sayI === i && now < sayEnd) {
+              q.mouth = Math.sin(now / 75) > -0.1;
+              if (busy && open < 0.5)
+                bubble = [X, Y - h * (q.sit ? 0.82 : 1.12)];
+            }
+            if (open < 0.5)
+              list.push([
+                Y,
+                () => {
+                  const k = h / 100,
+                    d = q.dir;
+                  if (q.sit) {
+                    g.fillStyle = "#4a2e1b";
+                    g.beginPath();
+                    g.ellipse(
+                      X - d * 2,
+                      Y - h * 0.09,
+                      h * 0.21,
+                      h * 0.075,
+                      0,
+                      0,
+                      7,
+                    );
+                    g.fill();
+                  }
+                  person(X, Y, h, P, q);
+                  if (party) return;
+                  if (j === "film") {
+                    g.fillStyle = "#0b0f12";
+                    g.fillRect(
+                      X + d * 20 * k - 2 * k,
+                      Y - 88 * k,
+                      4.5 * k,
+                      9 * k,
+                    );
+                    g.fillStyle = "#bfe6ff";
+                    g.fillRect(
+                      X + d * 20 * k + (d < 0 ? 1.4 : -1.8) * k,
+                      Y - 87 * k,
+                      1.4 * k,
+                      7 * k,
+                    );
+                  }
+                  if (i === 2) {
+                    g.strokeStyle = "#7a5230";
+                    g.lineWidth = 2.2 * k;
+                    g.beginPath();
+                    g.moveTo(X + 15 * k, Y - 33 * k);
+                    g.lineTo(X + 52 * k, Y - 44 * k);
+                    g.stroke();
+                    g.fillStyle = "#a5502f";
+                    g.beginPath();
+                    g.ellipse(
+                      X + 52 * k,
+                      Y - 44 * k,
+                      11 * k,
+                      4.4 * k,
+                      -0.12,
+                      0,
+                      7,
+                    );
+                    g.fill();
+                  }
+                  if (i === 3) {
+                    const H = q.hands[0],
+                      cx = X - (H[0] + 3) * k,
+                      cy = Y + (H[1] - 2) * k;
+                    g.fillStyle = "#9a6636";
+                    g.beginPath();
+                    g.ellipse(cx, cy, 5 * k, 4 * k, 0, 0, Math.PI);
+                    g.fill();
+                    g.fillRect(cx - 5 * k, cy - 1.6 * k, 10 * k, 2 * k);
+                  }
+                },
+              ]);
+          });
+          list.sort((a, b) => a[0] - b[0]).forEach((l) => l[1]());
+          if (
+            (playing() || lines.length) &&
+            S.phase !== "menu" &&
+            now > nextSay &&
+            now > sayEnd + 120
+          ) {
+            if (!lines.length && S.phase === 3)
+              heckle(
+                S.heat < 0.28 ? "sleep" : S.heat < 0.68 ? "warm" : "hot",
+                true,
+              );
+            if (!lines.length) {
+              if (!deck.length)
+                deck = CHAT.map((_, n) => n).sort(() => R() - 0.5);
+              cast(CHAT[deck.pop()]);
+            }
+            const l = lines.shift(),
+              t = l.slice(2);
+            say(who[l[0]], t, 1050 + t.length * 42);
+            if (!lines.length) nextSay = sayEnd + 900 + R() * 1500;
+          }
+        }
+        /* --- puolijoukkueteltta. Mitat teltan leveytenä T, origo teltan keskellä maassa --- */
+        const site = () => ({
+          x: W / 2,
+          y: H * 0.77,
+          T: Math.min(W * 0.92, H * 0.88),
+        });
+        const rad = (a) => (a * Math.PI) / 180,
+          ANG = [208, 175, 142, 110, 70, 38, 5, -28],
+          pos = (a, rx, ry) => [Math.cos(rad(a)) * rx, Math.sin(rad(a)) * ry];
+        const STAKE = ANG.map((a) => pos(a, 0.485, 0.205)),
+          ROPE = [1, 2, 5, 6]; // narut kulkevat näihin kiiloihin
+        const VERT = [...ANG.map((a, i) => [a, i]), [-65, 7], [-115, 0]].sort(
+          (p, q) => p[0] - q[0],
+        ); // [kulma, kiila]
+        let drive = Array(8).fill(0),
+          tilt = 0,
+          taut = ROPES.map(() => 0),
+          hitT = -1e4,
+          hitI = 5,
+          tugT = -1e4,
+          ropeI = 2,
+          logT = -1e4,
+          blowT = -1e4,
+          camBase = 0;
+        const work = [
+          { x: -0.3, y: 0.13, tx: 0, ty: 0 },
+          { x: 0.3, y: 0.13, tx: 0, ty: 0 },
+        ];
+        const loc = (x, y) => {
+          const s = site(),
+            z = 1 + camBase * 0.62;
+          return [s.x + x * s.T * z, s.y + 0.12 * s.T + (y - 0.12) * s.T * z];
+        };
+        function shape() {
+          // teltan kärki, räystäs ja helma tällä hetkellä
+          const top = [tilt * 0.035, -(0.035 + 0.5 * raise)];
+          return {
+            top,
+            v: VERT.map(([a, i]) => {
+              const d = drive[i],
+                k = 1 - 0.34 * raise * (1 - d),
+                e = pos(a, 0.35 * k, 0.12 * k),
+                h = pos(a, 0.42 * k, 0.155 * k),
+                up = raise * (0.05 + 0.14 * d) + 0.012;
+              return { a, e: [e[0] + tilt * 0.012, e[1] - up], h };
+            }),
+          };
+        }
+        function tent(now) {
+          const { T } = site(),
+            t = shape(),
+            n = t.v.length,
+            wind = calm ? 0 : Math.sin(now / 650) * 0.004 * raise,
+            P = ([x, y]) => [(x + wind * -y * 4) * T, y * T];
+          const poly = (c, ...a) => {
+            g.fillStyle = c;
+            g.beginPath();
+            a.forEach((q, i) => g[i ? "lineTo" : "moveTo"](...P(q)));
+            g.closePath();
+            g.fill();
+            g.strokeStyle = c;
+            g.lineWidth = 1;
+            g.stroke();
+          };
+          const hot =
+            S.phase === 3 || S.phase === "done" || S.phase === "end"
+              ? S.heat
+              : 0;
+          g.fillStyle = "#0005";
+          g.beginPath();
+          g.ellipse(0, 0.015 * T, 0.45 * T, 0.175 * T, 0, 0, 7);
+          g.fill();
+          const face = (i, inside) => {
+            const A = t.v[i],
+              B = t.v[(i + 1) % n],
+              odd = i % 2;
+            const roof = inside
+                ? ["#1c1a14", "#242119"][odd]
+                : ["#2b3a30", "#36483a"][odd],
+              wall = inside
+                ? ["#15140f", "#1b1912"][odd]
+                : ["#1f2b24", "#28362c"][odd];
+            poly(wall, A.e, B.e, B.h, A.h);
+            poly(roof, t.top, A.e, B.e);
+            if (!inside) {
+              g.globalAlpha *= 0.9;
+              poly(
+                "#cfdcdd",
+                A.h,
+                B.h,
+                [B.h[0] * 1.03, B.h[1] * 1.05],
+                [A.h[0] * 1.03, A.h[1] * 1.05],
+              );
+              g.globalAlpha /= 0.9;
+            }
+            g.strokeStyle = inside ? "#6b5d40" : "#55695a";
+            g.lineWidth = Math.max(1.2, T * 0.005);
+            g.lineJoin = "round";
+            g.beginPath();
+            g.moveTo(...P(t.top));
+            g.lineTo(...P(A.e));
+            g.lineTo(...P(A.h));
+            g.moveTo(...P(A.e));
+            g.lineTo(...P(B.e));
+            g.stroke();
+          };
+          const front = [],
+            back = [];
+          for (let i = 0; i < n; i++) {
+            const a = t.v[i].a;
+            (a >= 5 && a < 175 ? front : back).push(i);
+          }
+          back
+            .sort((a, b) => t.v[a].e[1] - t.v[b].e[1])
+            .forEach((i) => face(i, true));
+          if (open > 0 || raise < 0.02) {
+            // sisällä: havut lattialla ja kamiinan hehku kankaassa
+            g.save();
+            g.globalAlpha = open;
+            g.fillStyle = "#1d2a1c";
+            g.beginPath();
+            g.ellipse(0, 0.005 * T, 0.4 * T, 0.145 * T, 0, 0, 7);
+            g.fill();
+            g.strokeStyle = "#33472c";
+            g.lineWidth = 0.004 * T;
+            for (let i = 0; i < 60; i++) {
+              const a = i * 2.4,
+                q = Math.sqrt(i / 60) * 0.38,
+                x = Math.cos(a) * q,
+                y = Math.sin(a) * q * 0.36;
+              g.beginPath();
+              g.moveTo(x * T, y * T);
+              g.lineTo((x + 0.028 * Math.cos(i)) * T, (y - 0.01) * T);
+              g.stroke();
+            }
+            if (hot > 0) {
+              g.globalCompositeOperation = "lighter";
+              const G = g.createRadialGradient(
+                0,
+                -0.12 * T,
+                2,
+                0,
+                -0.12 * T,
+                0.5 * T,
+              );
+              G.addColorStop(0, `rgba(255,90,40,${0.75 * hot})`);
+              G.addColorStop(0.5, `rgba(220,50,20,${0.34 * hot})`);
+              G.addColorStop(1, "rgba(180,30,10,0)");
+              g.fillStyle = G;
+              g.beginPath();
+              t.v.forEach((q, i) => {
+                if (q.a < 5 || q.a >= 175) g.lineTo(...P(q.e));
+              });
+              g.lineTo(...P(t.top));
+              g.closePath();
+              g.fill();
+              g.beginPath();
+              g.ellipse(0, 0, 0.42 * T, 0.155 * T, 0, 0, 7);
+              g.fill();
+              g.globalCompositeOperation = "source-over";
+            }
+            g.restore();
+          }
+          if (open > 0) {
+            g.save();
+            g.globalAlpha = open;
+            sleepers(now, T);
+            g.restore();
+          }
+          // salko
+          g.strokeStyle = "#7a5230";
+          g.lineWidth = 0.016 * T;
+          g.lineCap = "round";
+          g.beginPath();
+          const tp = P(t.top);
+          if (raise < 0.02 && S.phase !== "count" && S.phase !== 0) {
+            g.moveTo(-0.2 * T, 0.02 * T);
+            g.lineTo(0.22 * T, 0.0 * T);
+          } else {
+            g.moveTo(0, 0);
+            g.lineTo(tp[0], tp[1] - 0.035 * T);
+          }
+          g.stroke();
+          g.lineCap = "butt";
+          if (open > 0) {
+            g.save();
+            g.globalAlpha = open;
+            stove(now, T, tp, hot);
+            g.restore();
+          }
+          if (open < 1) {
+            g.save();
+            g.globalAlpha = 1 - open;
+            front
+              .sort(
+                (a, b) =>
+                  t.v[a].h[1] +
+                  t.v[(a + 1) % n].h[1] -
+                  t.v[b].h[1] -
+                  t.v[(b + 1) % n].h[1],
+              )
+              .forEach((i) => face(i, false));
+            // ovi
+            const A = t.v.find((q) => q.a === 70),
+              B = t.v.find((q) => q.a === 110);
+            if (raise > 0.5) {
+              const m = 0.72;
+              poly(
+                "#0f1613",
+                [A.e[0] * m, A.e[1]],
+                [B.e[0] * m, B.e[1]],
+                [B.h[0] * m, B.h[1]],
+                [A.h[0] * m, A.h[1]],
+              );
+              poly(
+                "#36483a",
+                [B.e[0] * m, B.e[1]],
+                [B.e[0] * 0.2, B.e[1]],
+                [B.h[0] * 0.62, B.h[1]],
+                [B.h[0] * m, B.h[1]],
+              );
+            }
+            g.restore();
+          }
+          // lumi katolla vasta kasassa olevassa kankaassa
+          if (raise < 0.6) {
+            g.globalAlpha = (0.6 - raise) * 0.5;
+            g.fillStyle = "#dfe9ea";
+            for (let i = 0; i < 7; i++) {
+              g.beginPath();
+              g.ellipse(
+                (-0.27 + i * 0.09) * T,
+                (0.06 + (i % 3) * 0.018) * T,
+                0.05 * T,
+                0.012 * T,
+                0,
+                0,
+                7,
+              );
+              g.fill();
+            }
+            g.globalAlpha = 1;
+          }
+          return t;
+        }
+        const mixc = (a, b, t) =>
+          a.map((v, i) => Math.round(v + (b[i] - v) * t));
+        function stove(now, T, tp, h) {
+          // kamiina: musta -> tummanpunainen -> mansikka
+          const col =
+              h < 0.45
+                ? mixc([58, 52, 48], [112, 34, 24], h / 0.45)
+                : mixc([112, 34, 24], [244, 38, 52], (h - 0.45) / 0.55),
+            c = `rgb(${col})`,
+            dk = `rgb(${col.map((v) => Math.round(v * 0.55))})`,
+            lt = `rgb(${mixc(col, [255, 190, 150], 0.16 + 0.3 * h)})`,
+            k = T * 0.0021,
+            y0 = -6 * k;
+          const Pl = (f, ...a) => {
+            g.fillStyle = f;
+            g.beginPath();
+            a.forEach(([x, y], i) =>
+              g[i ? "lineTo" : "moveTo"](x * k, y0 + y * k),
+            );
+            g.closePath();
+            g.fill();
+          };
+          // piippu viilenee ylöspäin
+          const pg = g.createLinearGradient(0, y0 - 74 * k, 0, tp[1]);
+          pg.addColorStop(0, c);
+          pg.addColorStop(
+            clamp(0.25 + 0.7 * h),
+            `rgb(${mixc([70, 62, 56], col, h * 0.6)})`,
+          );
+          pg.addColorStop(1, "#4c443d");
+          g.strokeStyle = pg;
+          g.lineWidth = 9 * k;
+          g.beginPath();
+          g.moveTo(0, y0 - 72 * k);
+          g.lineTo(tp[0], tp[1] - 0.05 * T);
+          g.stroke();
+          g.strokeStyle = "#0004";
+          g.lineWidth = 1.4 * k;
+          for (const q of [0.25, 0.5, 0.75]) {
+            const y = y0 - 72 * k + (tp[1] - y0 + 72 * k) * q;
+            g.beginPath();
+            g.moveTo(-5 * k, y);
+            g.lineTo(5 * k, y);
+            g.stroke();
+          }
+          g.strokeStyle = "#9a958a";
+          g.lineWidth = 2.6 * k;
+          for (const s of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(s * 24 * k, y0 - 50 * k);
+            g.lineTo(s * 27 * k, y0 + 7 * k);
+            g.stroke();
+          }
+          Pl(dk, [-18, 0], [18, 0], [25, -50], [-25, -50]);
+          Pl(c, [-16, -1], [13, -1], [19, -50], [-23, -50]);
+          Pl(lt, [-11, -3], [-5, -3], [-7, -49], [-17, -49]);
+          Pl(dk, [-21, -50], [21, -50], [5, -76], [-5, -76]);
+          Pl(c, [-19, -51], [12, -51], [3, -75], [-4, -75]);
+          g.strokeStyle = dk;
+          g.lineWidth = 2.5 * k;
+          g.beginPath();
+          g.moveTo(-26 * k, y0 - 50 * k);
+          g.lineTo(26 * k, y0 - 50 * k);
+          g.stroke();
+          // reiät: kuumana kuin mansikan siemenet
+          g.fillStyle = `rgba(255,${Math.round(150 + 90 * h)},${Math.round(60 + 80 * h)},${0.25 + 0.7 * h})`;
+          for (let r = 0; r < 5; r++)
+            for (let i = 0; i < 5; i++) {
+              const q = 0.8 + r * 0.05;
+              g.beginPath();
+              g.ellipse(
+                (i - 2 + (r % 2) * 0.5) * 8 * q * k,
+                y0 - (7 + r * 9) * k,
+                1 * k,
+                1.6 * k,
+                0,
+                0,
+                7,
+              );
+              g.fill();
+            }
+          // tuli luukussa
+          const w = clamp(S.wood / 3.5),
+            fl = 0.7 + 0.3 * Math.sin(now / 70) * Math.sin(now / 43),
+            f = w * (0.35 + 0.65 * (S.q || 0)) * (S.phase === 3 ? 1 : 0.9);
+          g.fillStyle = "#120a07";
+          g.beginPath();
+          g.ellipse(0, y0 - 12 * k, 10 * k, 7 * k, 0, 0, 7);
+          g.fill();
+          if (f > 0)
+            [
+              ["#f0520f", 1],
+              ["#ffb13a", 0.65],
+              ["#fff0b8", 0.32],
+            ].forEach(([q, z]) => {
+              g.fillStyle = q;
+              g.beginPath();
+              g.ellipse(
+                0,
+                y0 - (12 - 3 * (1 - z)) * k,
+                9 * k * z * Math.min(1, 0.5 + f),
+                6.4 * k * z * f * (0.75 + 0.25 * fl),
+                0,
+                0,
+                7,
+              );
+              g.fill();
+            });
+          g.globalCompositeOperation = "lighter";
+          const r = (46 + 70 * h) * k,
+            G = g.createRadialGradient(0, y0 - 28 * k, 2, 0, y0 - 28 * k, r);
+          G.addColorStop(0, `rgba(255,80,40,${0.1 * f + 0.5 * h})`);
+          G.addColorStop(1, "rgba(255,40,20,0)");
+          g.fillStyle = G;
+          g.fillRect(-r, y0 - 28 * k - r, 2 * r, 2 * r);
+          g.globalCompositeOperation = "source-over";
+        }
+        function stakes(now, t) {
+          const { T } = site(),
+            live = S.phase === 1,
+            L = lean();
+          // narut
+          ROPE.forEach((s, i) => {
+            if (
+              S.phase === "menu" ||
+              raise < 0.9 ||
+              (S.phase === 1 && !full(s))
+            )
+              return;
+            const e = t.v.find((q) => q.a === ANG[s]).e,
+              p = STAKE[s],
+              q = taut[i],
+              x = (e[0] + p[0]) / 2,
+              y = (e[1] + p[1]) / 2 + 0.075 * (1 - q);
+            g.strokeStyle =
+              S.phase === 2 && !S.ropes[i].ok ? "#ffd58a" : "#d9c7a1";
+            g.lineWidth = Math.max(1.5, T * 0.006);
+            g.beginPath();
+            g.moveTo(e[0] * T, e[1] * T);
+            g.quadraticCurveTo(x * T, y * T, p[0] * T, (p[1] - 0.02) * T);
+            g.stroke();
+          });
+          if (S.phase === 0 || S.phase === "count" || S.phase === "menu")
+            return;
+          STAKE.forEach((p, i) => {
+            const d = drive[i],
+              X = p[0] * T,
+              Y = p[1] * T,
+              len = T * (0.075 - 0.05 * d),
+              out = Math.sign(p[0]) * T * 0.018 * (1.3 - d),
+              j = now - hitT < 90 && hitI === i ? T * 0.006 : 0;
+            g.fillStyle = "#0005";
+            g.beginPath();
+            g.ellipse(X, Y, T * 0.024, T * 0.009, 0, 0, 7);
+            g.fill();
+            if (live && !full(i)) {
+              const good = L === 0 || L < 0 === (sideOf(i) === 1),
+                e = now - S.last,
+                f = (e % S.beat) / S.beat,
+                on = e > S.beat - BEAT.win && offBeat(now) <= BEAT.win;
+              g.strokeStyle = good ? (on ? "#fff" : "#8fd14f") : "#d9c7a155";
+              g.lineWidth = good && on ? 5 : 2.5;
+              g.beginPath();
+              g.arc(X, Y - T * 0.03, T * 0.045, 0, 7);
+              g.stroke();
+              if (good) {
+                g.globalAlpha = 0.25 + 0.75 * f;
+                g.lineWidth = 2.5;
+                g.strokeStyle = "#ffd58a";
+                g.beginPath();
+                g.arc(X, Y - T * 0.03, T * (0.045 + 0.07 * (1 - f)), 0, 7);
+                g.stroke();
+                g.globalAlpha = 1;
+              }
+            } // rengas kutistuu kiilaan iskun hetkellä
+            g.strokeStyle = "#2b1a0e";
+            g.lineWidth = T * 0.024;
+            g.beginPath();
+            g.moveTo(X, Y);
+            g.lineTo(X + out, Y - len + j);
+            g.stroke();
+            g.strokeStyle = "#b98a55";
+            g.lineWidth = T * 0.016;
+            g.beginPath();
+            g.moveTo(X, Y);
+            g.lineTo(X + out, Y - len + j);
+            g.stroke();
+            if (live && !full(i)) {
+              g.font = `800 ${Math.round(Math.max(12, T * 0.034))}px Inter,system-ui,sans-serif`;
+              g.textAlign = "center";
+              g.fillStyle = "#fff";
+              g.shadowColor = "#000";
+              g.shadowBlur = 4;
+              g.fillText(i + 1, X, Y + T * 0.052);
+              g.shadowBlur = 0;
+              g.textAlign = "left";
+            }
+          });
+        }
+        /* --- nukkujat: jalat kamiinaan päin. [kulma, missä kohtaa lämpöä pussi aukeaa] --- */
+        const BEDS = [
+          [178, 0.5],
+          [202, 0.26],
+          [226, 0.42],
+          [250, 0.2],
+          [290, 0.34],
+          [314, 0.55],
+          [338, 0.3],
+          [2, 0.46],
+          [112, 0.38],
+          [68, 0.24],
+        ]
+          .map(([a, th], n) => ({
+            i: n + 2,
+            th,
+            H: [
+              Math.cos(rad(a)) * 0.31,
+              Math.sin(rad(a)) * 0.118 - (n === 0 || n === 7 ? 0.03 : 0),
+            ],
+            F: [Math.cos(rad(a)) * 0.14, Math.sin(rad(a)) * 0.05],
+            front: Math.sin(rad(a)) > 0.5,
+            out: [
+              (n % 2 ? 1 : -1) * (0.12 + 0.075 * Math.floor(n / 2)),
+              0.27 + 0.045 * ((n * 3) % 5),
+            ],
+          }))
+          .sort((a, b) => a.H[1] - b.H[1]);
+        let runT = 0;
+        const kalsarit = (i) => ({
+          ...CREW[i],
+          j: "#e9e1cf",
+          d: "#d3c8b0",
+          t: "#e9e1cf",
+        }); // pitkät kalsarit, pipo jää päähän
+        function sleepers(now, T) {
+          const hot = S.heat;
+          BEDS.forEach((b, n) => {
+            const [hx, hy] = [b.H[0] * T, b.H[1] * T],
+              [fx0, fy] = [b.F[0] * T, b.F[1] * T],
+              P = CREW[b.i],
+              gone = runT && now - runT > n * 90,
+              stage = gone
+                ? 3
+                : hot > b.th + 0.3 && !b.front
+                  ? 2
+                  : hot > b.th
+                    ? 1
+                    : 0,
+              a = Math.atan2(fy - hy, fx0 - hx),
+              len = Math.hypot(fx0 - hx, fy - hy),
+              br = 1 + 0.05 * Math.sin(now / 700 + b.i * 2),
+              w = T * 0.032 * br,
+              wig =
+                stage === 1 && !calm
+                  ? Math.sin(now / 110 + b.i) * T * 0.004
+                  : 0,
+              talk = sayI === b.i && now < sayEnd;
+            if (talk && !gone)
+              bubble = loc(b.H[0], b.H[1] - (stage === 2 ? 0.19 : 0.05));
+            const cap = (c, x0, y0, x1, y1, q) => {
+                g.strokeStyle = c;
+                g.lineWidth = q * 2;
+                g.lineCap = "round";
+                g.beginPath();
+                g.moveTo(x0, y0);
+                g.lineTo(x1, y1);
+                g.stroke();
+                g.lineCap = "butt";
+              },
+              L = (q) => [hx + (fx0 - hx) * q, hy + (fy - hy) * q],
+              E = (c, x, y, p, q, ro = 0) => {
+                g.fillStyle = c;
+                g.beginPath();
+                g.ellipse(x, y, p, q, ro, 0, 7);
+                g.fill();
+              };
+            // pussi: kiinni, auki tai tyhjä
+            cap("#0006", hx, hy + T * 0.008, fx0, fy + T * 0.008, w * 1.08);
+            cap("#0b0f12", ...L(0.1), ...L(0.95), w * 1.12);
+            cap(P.j, ...L(stage ? 0.55 : 0.12), ...L(0.95), w);
+            cap("#ffffff22", ...L(stage ? 0.6 : 0.2), ...L(0.9), w * 0.35);
+            if (stage) {
+              cap("#8d7f66", ...L(0.12), ...L(0.45), w * 0.9);
+              g.save();
+              g.translate(...L(0.45));
+              g.rotate(a);
+              E(P.j, -len * 0.05, w * 1.15, len * 0.24, w * 0.42, 0.25);
+              g.restore();
+            } // avattu läppä
+            if (gone) return;
+            if (stage === 2) {
+              // istuu ja löyhyttelee
+              const q = {
+                sit: 1,
+                dir: b.H[0] < 0 ? 1 : -1,
+                lean: Math.sin(now / 300 + b.i) * 3,
+                mouth: Math.sin(now / 160 + b.i) > 0,
+                blink: (now / 1000 + b.i) % 3 < 0.12,
+                hands: [
+                  [17 + Math.sin(now / 70 + b.i) * 5, -52],
+                  [-9, -26],
+                ],
+              };
+              person(hx, hy + T * 0.015, T * 0.215, kalsarit(b.i), q);
+              if (!calm && R() < 0.05)
+                parts.push({
+                  x: loc(b.H[0], 0)[0],
+                  y: loc(0, b.H[1] - 0.17)[1],
+                  vx: (R() - 0.5) * 50,
+                  vy: -30 - R() * 40,
+                  r: 1.6,
+                  c: "#9fd8ff",
+                  l: 0.5,
+                  g: 260,
+                  k: 3,
+                });
+              return;
+            }
+            if (stage === 1) {
+              cap("#e9e1cf", ...L(0.18), ...L(0.5), w * 0.62);
+              for (const s of [-1, 1]) {
+                const p = L(0.2),
+                  e = [
+                    p[0] - Math.sin(a) * s * w * 1.7 + wig,
+                    p[1] + Math.cos(a) * s * w * 1.1,
+                  ];
+                cap("#d3c8b0", ...p, ...e, w * 0.22);
+                E("#e2ad86", ...e, w * 0.24, w * 0.24);
+              }
+            }
+            // pää tyynyllä: nukkuja punoittaa, kun tulee kuuma
+            const r0 = T * 0.024,
+              X = hx + wig,
+              Y = hy - T * 0.006;
+            E("#c9c2b6", hx, hy + T * 0.004, r0 * 1.7, r0 * 1.05);
+            E(
+              `rgb(${mixc([226, 173, 134], [236, 96, 72], stage ? 0.75 : 0)})`,
+              X,
+              Y,
+              r0,
+              r0,
+            );
+            if (P.beard) {
+              g.fillStyle = P.beard;
+              g.beginPath();
+              g.ellipse(X, Y + r0 * 0.35, r0 * 0.85, r0 * 0.65, 0, 0, Math.PI);
+              g.fill();
+            }
+            g.fillStyle = P.hat;
+            g.beginPath();
+            g.ellipse(X, Y - r0 * 0.25, r0 * 1.05, r0 * 1.05, 0, Math.PI, 0);
+            g.fill();
+            g.strokeStyle = "#1a120d";
+            g.lineWidth = Math.max(1, r0 * 0.13);
+            for (const s of [-1, 1]) {
+              g.beginPath();
+              if (stage && (now / 1000 + b.i) % 2 > 0.5) {
+                g.moveTo(X + s * r0 * 0.6, Y);
+                g.lineTo(X + s * r0 * 0.22, Y + r0 * 0.12);
+              } else g.arc(X + s * r0 * 0.4, Y, r0 * 0.2, 0.2, Math.PI - 0.2);
+              g.stroke();
+            }
+            E(
+              "#5a1e14",
+              X,
+              Y + r0 * 0.52,
+              r0 * 0.2,
+              r0 *
+                (talk
+                  ? 0.18 + 0.16 * Math.abs(Math.sin(now / 75))
+                  : stage
+                    ? 0.24
+                    : 0.1 + 0.08 * br),
+            );
+            if (stage) {
+              g.fillStyle = "#9fd8ff";
+              for (let k = 0; k < 2; k++) {
+                const q = (now / 900 + k * 0.5 + b.i * 0.3) % 1;
+                g.globalAlpha = open * (1 - q);
+                g.beginPath();
+                g.ellipse(
+                  X + (k ? 1 : -1) * r0 * 0.85,
+                  Y - r0 * 0.2 + q * r0 * 1.5,
+                  r0 * 0.13,
+                  r0 * 0.22,
+                  0,
+                  0,
+                  7,
+                );
+                g.fill();
+              }
+              g.globalAlpha = open;
+            } else if (!talk) {
+              g.fillStyle = "#dfe9ff";
+              g.textAlign = "center";
+              for (let k = 0; k < 2; k++) {
+                const q = (now / 2600 + k * 0.5 + b.i * 0.37) % 1;
+                g.globalAlpha = open * Math.sin(q * Math.PI) * 0.9;
+                g.font = `800 ${Math.round(T * (0.022 + 0.022 * q))}px Inter,system-ui,sans-serif`;
+                g.fillText(
+                  "z",
+                  X +
+                    T *
+                      (0.02 + 0.03 * q + (calm ? 0 : 0.008 * Math.sin(q * 9))),
+                  Y - T * (0.03 + 0.075 * q),
+                );
+              }
+              g.globalAlpha = open;
+              g.textAlign = "left";
+            }
+          });
+        }
+        function runners(now, T) {
+          // mansikka! kaikki ulos hankeen
+          if (!runT) return;
+          BEDS.map((b, n) => {
+            const t = (now - runT - n * 90) / 1000,
+              e = clamp(t / 1.7),
+              x = b.H[0] + (b.out[0] - b.H[0]) * e,
+              y = b.H[1] + (b.out[1] - b.H[1]) * e;
+            return { b, t, e, x, y };
+          })
+            .filter((q) => q.t > 0)
+            .sort((a, b) => a.y - b.y)
+            .forEach(({ b, t, e, x, y }) => {
+              const run = e < 1,
+                w = now / 55 + b.i,
+                q = run
+                  ? {
+                      walk: 1,
+                      ph: w,
+                      lean: 9,
+                      mouth: 1,
+                      dir: b.out[0] > b.H[0] ? 1 : -1,
+                      hands: [
+                        [15, -92 + Math.sin(w) * 8],
+                        [-9, -94 - Math.sin(w) * 8],
+                      ],
+                    }
+                  : {
+                      dir: x < 0 ? 1 : -1,
+                      breath: Math.sin(now / 160 + b.i) * 2,
+                      mouth: Math.sin(now / 200 + b.i) > 0,
+                      lean: 4,
+                      hands: [
+                        [14 + Math.sin(now / 80 + b.i) * 5, -62],
+                        [-13, -44],
+                      ],
+                    };
+              if (sayI === b.i && now < sayEnd) bubble = loc(x, y - 0.29);
+              person(x * T, y * T, T * 0.255, kalsarit(b.i), q);
+              if (R() < 0.12) {
+                const p = loc(x, y - 0.24);
+                parts.push({
+                  x: p[0] + (R() - 0.5) * 14,
+                  y: p[1],
+                  vx: (R() - 0.5) * 10,
+                  vy: -22 - R() * 20,
+                  r: 5 + R() * 6,
+                  c: "#dfe7e8",
+                  l: 0.9 + R() * 0.6,
+                  g: 0,
+                  k: 1,
+                  a: 0.4,
+                });
+              }
+            });
+        }
+        /* --- työmiehet: 0 vasemmalla, 1 oikealla --- */
+        function workers(now, dt, t) {
+          if (S.phase === "menu") return;
+          const { T } = site(),
+            h = T * 0.3,
+            party = S.phase === "done" || S.phase === "end";
+          work
+            .map((w, i) => {
+              const s = i ? 1 : -1,
+                q = {
+                  breath: Math.sin(now / 600 + i * 2) * 0.7,
+                  blink: (now / 1000 + i * 1.7) % 3.4 < 0.13,
+                  dir: -s,
+                },
+                H = now - hitT;
+              let x = s * 0.3,
+                y = 0.13,
+                tool = "";
+              if (S.phase === "count" || S.phase === 0) {
+                x = s * 0.36;
+                const u = clamp(1 - (now - tugT) / 260);
+                q.lean = -6 - 8 * u;
+                q.hands = [
+                  [17 - 8 * u, -66],
+                  [21 - 8 * u, -72],
+                ];
+                tool = "line";
+              } else if (S.phase === 1) {
+                const mine = sideOf(hitI) === i && H < 4000;
+                let k = mine ? hitI : i ? 5 : 2;
+                w.k = mine ? k : (w.k ?? k);
+                const p = STAKE[w.k];
+                x = p[0] - s * 0.085 * (p[1] > 0.12 ? -1 : 1);
+                y = p[1] + 0.012;
+                if (Math.abs(x) > 0.44) x = s * 0.4;
+                q.dir = p[0] > x ? 1 : -1;
+                const a = mine ? clamp(H / 170) : 1;
+                q.lean = 4 + 8 * (1 - a);
+                q.hands = [
+                  [17 + 5 * (1 - a), -88 + 50 * (1 - a)],
+                  [11 + 5 * (1 - a), -80 + 46 * (1 - a)],
+                ];
+                tool = "mallet";
+                w.a = a;
+              } else if (S.phase === 2) {
+                const mine = sideOf(ROPE[ropeI]) === i,
+                  k = mine ? ropeI : (w.r ?? (i ? 2 : 1));
+                w.r = k;
+                const p = STAKE[ROPE[k]];
+                x = p[0] - s * 0.06;
+                y = p[1] + 0.03;
+                q.dir = s;
+                const v = S.ropes[k].on ? taut[k] : 0;
+                q.lean = 2 - 10 * v;
+                q.hands = [
+                  [18 - 6 * v, -34 - 10 * v],
+                  [13 - 6 * v, -30 - 10 * v],
+                ];
+              } else {
+                x = s * 0.2;
+                y = 0.045;
+                if (!party) {
+                  if (i) {
+                    const u = clamp(1 - (now - blowT) / 220);
+                    q.crouch = 1;
+                    q.mouth = u > 0.1;
+                    q.hands = [
+                      [17, -20],
+                      [10, -8],
+                    ];
+                    q.breath = -3 * u;
+                  } else {
+                    const u = clamp(1 - (now - logT) / 320);
+                    q.lean = 4 + 8 * u;
+                    q.hands = [
+                      [14 + 14 * u, -44 + 6 * u],
+                      [10 + 14 * u, -40 + 6 * u],
+                    ];
+                    tool = u > 0 || now - logT > 420 ? "log" : "";
+                  }
+                  if (S.heat > 0.2 && (now / 1000 + i * 0.35) % 2.6 < 1.1) {
+                    q.mouth = 1;
+                    if (!calm) q.breath = Math.abs(Math.sin(now / 45)) * 2.4;
+                  }
+                } else {
+                  const a = now / 110 + i;
+                  q.jump = calm ? 0 : Math.abs(Math.sin(a)) * 4;
+                  q.lean = Math.sin(now / 260 + i * 2) * 9;
+                  q.hands = [
+                    [13, -52],
+                    [10, -44],
+                  ];
+                  q.mouth = 1;
+                }
+              } // nauravat vatsaansa pidellen
+              const dx = x - w.x,
+                dy = y - w.y,
+                D = Math.hypot(dx, dy),
+                m = Math.min(D, dt * (0.5 + D * 9));
+              if (D > 0.001) {
+                w.x += (dx / D) * m;
+                w.y += (dy / D) * m;
+              }
+              if (D > 0.05) {
+                q.walk = 1;
+                q.ph = now / 55 + i;
+                q.dir = dx > 0 ? 1 : -1;
+              }
+              if (sayI === i && now < sayEnd) {
+                q.mouth = Math.sin(now / 75) > -0.1;
+                const b = loc(w.x, w.y - 0.3 * (q.crouch ? 0.8 : 1.12));
+                bubble = b;
+              }
+              return { w, q, i, tool, s };
+            })
+            .sort((a, b) => a.w.y - b.w.y)
+            .forEach(({ w, q, i, tool, s }) => {
+              const X = w.x * T,
+                Y = w.y * T,
+                k = h / 100,
+                d = q.dir;
+              if (tool === "line") {
+                g.strokeStyle = "#d9c7a1";
+                g.lineWidth = Math.max(1.5, T * 0.006);
+                g.beginPath();
+                g.moveTo(X + d * q.hands[0][0] * k, Y + q.hands[0][1] * k);
+                g.lineTo(t.top[0] * T, t.top[1] * T - T * 0.02);
+                g.stroke();
+              }
+              person(X, Y, h, CREW[i], q);
+              if (!q.hands) return;
+              const hx = X + d * q.hands[0][0] * k,
+                hy = Y + q.hands[0][1] * k;
+              if (tool === "mallet") {
+                g.save();
+                g.translate(hx, hy);
+                g.scale(d, 1);
+                g.rotate(0.2 + 1.15 * (1 - w.a));
+                g.fillStyle = "#8a6238";
+                g.fillRect(-2 * k, -34 * k, 4 * k, 38 * k);
+                g.fillStyle = "#5c3a22";
+                g.fillRect(-12 * k, -46 * k, 24 * k, 15 * k);
+                g.fillStyle = "#7d5433";
+                g.fillRect(-12 * k, -46 * k, 24 * k, 5 * k);
+                g.restore();
+              }
+              if (tool === "log") {
+                g.save();
+                g.translate(hx, hy);
+                g.rotate(-0.15 * d);
+                g.fillStyle = "#7a4f2c";
+                g.fillRect(-15 * k, -5 * k, 30 * k, 10 * k);
+                g.fillStyle = "#d9ae74";
+                g.fillRect(-15 * k, -5 * k, 30 * k, 4 * k);
+                g.restore();
+              }
+            });
+        }
+        function talk(now) {
+          if (!bubble || now > sayEnd) {
+            bubble = null;
+            return;
+          }
+          const fs = Math.round(clamp(Q() * 0.036, 14, 19));
+          let f3 = fs;
+          const F = () => {
+            g.font = `800 ${f3}px Inter,system-ui,sans-serif`;
+            return g.measureText(sayT).width + 22;
+          };
+          while (F() > W - 16 && f3 > 10) f3--;
+          const w = F(),
+            h = fs + 16,
+            x = clamp(bubble[0] - w / 2, 8, W - w - 8),
+            party = S.phase === "done" || S.phase === "end",
+            y = Math.max(
+              party
+                ? $("score").offsetTop + $("score").offsetHeight + 8
+                : $("task").offsetTop + $("task").offsetHeight + 6,
+              bubble[1] - h - 9,
+            );
+          g.globalAlpha = clamp((sayEnd - now) / 200);
+          g.fillStyle = "#fffaf0";
+          g.beginPath();
+          g.roundRect ? g.roundRect(x, y, w, h, 10) : g.rect(x, y, w, h);
+          g.fill();
+          const bx = clamp(bubble[0], x + 14, x + w - 14);
+          g.beginPath();
+          g.moveTo(bx - 7, y + h - 1);
+          g.lineTo(bx + 7, y + h - 1);
+          g.lineTo(bx, y + h + 9);
+          g.fill();
+          g.fillStyle = "#17130c";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText(sayT, x + w / 2, y + h / 2 + 1);
+          g.textBaseline = "alphabetic";
+          g.textAlign = "left";
+          g.globalAlpha = 1;
+          bubble = null;
+        }
+        function frame(now) {
+          // hitaalla laitteella piirtotarkkuus laskee itsestään
+          if (last && now - last < 250) {
+            now - last > 27 ? slow++ : fast++;
+            if (slow + fast >= 30) {
+              if (slow > 18 && res > 0.4) {
+                res *= 0.75;
+                size();
+              }
+              slow = fast = 0;
+            }
+          }
+          const real = last ? (now - last) / 1000 : 0,
+            dt = Math.min(0.05, real);
+          last = now;
+          update(now, real);
+          const inside =
+              S.phase === 3 || S.phase === "done" || S.phase === "end",
+            go = (v, to, sp) => v + (to - v) * (1 - Math.exp(-dt * sp)),
+            up =
+              S.phase === "menu" || S.phase === "count"
+                ? 0
+                : S.phase === 0
+                  ? S.lift
+                  : 1;
+          raise = go(raise, up, 9);
+          open = go(open, inside ? 1 : 0, 7);
+          camBase = go(camBase, S.phase === 3 ? 1 : 0, runT ? 3 : 5);
+          if (open < 0.01) open = 0;
+          if (open > 0.99) open = 1;
+          tilt = go(tilt, clamp(lean(), -2, 2) * (S.phase === 1 ? 1 : 0), 7);
+          drive = drive.map((v, i) => go(v, S.hits[i], 22));
+          taut = taut.map((v, i) =>
+            S.ropes[i].ok ? go(v, 1, 14) : S.ropes[i].v,
+          );
+          g.save();
+          if (shake > 0.3) {
+            g.translate((R() - 0.5) * shake, (R() - 0.5) * shake);
+            shake *= 0.9;
+          }
+          world(now);
+          flicker(dt);
+          crowd(now);
+          if (open > 0) {
+            g.fillStyle = `rgba(3,7,20,${0.42 * open})`;
+            g.fillRect(-20, -20, W + 40, FH + 40);
+          } // yö
+          const s = site(),
+            z = 1 + camBase * 0.62;
+          g.save();
+          g.translate(s.x, s.y + 0.12 * s.T);
+          g.scale(z, z);
+          g.translate(0, -0.12 * s.T);
+          const t = tent(now);
+          if (S.phase === 1) {
+            workers(now, dt, t);
+            stakes(now, t);
+          } else {
+            stakes(now, t);
+            workers(now, dt, t);
+          }
+          runners(now, s.T);
+          g.restore();
+          if (inside) {
+            const [px, py] = loc(t.top[0], t.top[1] - 0.06);
+            if (R() < dt * (5 + 14 * S.smoke))
+              parts.push({
+                x: px,
+                y: py,
+                vx: 6 + R() * 12,
+                vy: -(22 + R() * 18),
+                r: (5 + R() * 6) * (1 + S.smoke),
+                c: S.smoke ? "#4a4642" : "#b9bcb8",
+                l: 1.8 + R(),
+                g: 0,
+                k: 1,
+                a: S.smoke ? 0.6 : 0.3,
+              });
+            if (R() < dt * 26 * S.heat * S.heat)
+              parts.push({
+                x: px,
+                y: py,
+                vx: (R() - 0.5) * 50,
+                vy: -(60 + R() * 90),
+                r: 1 + R() * 1.4,
+                c: "#ff8a3a",
+                l: 0.7 + R() * 0.8,
+                g: 20,
+                k: 3,
+              });
+          }
+          parts = parts.filter((q) => (q.l -= dt) > 0);
+          parts.forEach((q) => {
+            q.m = q.m || q.l + dt;
+            q.vy += q.g * dt;
+            q.x += q.vx * dt;
+            q.y += q.vy * dt;
+            const o = q.l / q.m;
+            g.globalAlpha = clamp(q.k === 1 ? o * q.a : o * 2);
+            g.fillStyle = q.c;
+            if (q.k === 1) {
+              const r = q.r * (2.3 - o);
+              g.drawImage(puff(q.c), q.x - r, q.y - r, r * 2, r * 2);
+            } else {
+              g.beginPath();
+              g.arc(q.x, q.y, q.r, 0, 7);
+              g.fill();
+            }
+          });
+          g.globalAlpha = 1;
+          talk(now);
+          g.restore();
+          requestAnimationFrame(frame);
+        }
+        const chips = (x, y, n, c) => {
+          for (let i = 0; i < n; i++)
+            parts.push({
+              x,
+              y,
+              vx: (R() - 0.5) * 150,
+              vy: -40 - R() * 120,
+              r: 1 + R() * 2,
+              c: c[rnd(c.length)],
+              l: 0.4 + R() * 0.4,
+              g: 420,
+              k: 3,
+            });
+        };
+        size();
+        return {
+          start() {
+            requestAnimationFrame(frame);
+          },
+          say,
+          reset() {
+            runT = 0;
+            nextSay = performance.now() + 3600;
+            sayEnd = 0;
+            lines = [];
+            parts = [];
+            raise = open = camBase = tilt = 0;
+            drive.fill(0);
+            hitT = tugT = logT = blowT = -1e4;
+            work.forEach((w, i) => {
+              w.x = i ? 0.36 : -0.36;
+              w.y = 0.13;
+              delete w.k;
+              delete w.r;
+            });
+          },
+          tug(n) {
+            tugT = n;
+          },
+          scene(l) {
+            cast(l);
+            nextSay = sayEnd = 0;
+          },
+          hammer(i, n) {
+            hitT = n;
+            hitI = i;
+            const p = loc(...STAKE[i]);
+            chips(p[0], p[1] - 6, calm ? 2 : 7, [
+              "#e8f1f2",
+              "#b9cdd1",
+              "#b98a55",
+            ]);
+            if (full(i) && !calm) shake = 3;
+          },
+          rope(i) {
+            ropeI = i;
+          },
+          log(n) {
+            logT = n;
+            const p = loc(0, -0.05);
+            chips(...p, calm ? 2 : 8, ["#ffb54a", "#ff7a2a"]);
+          },
+          blow(n) {
+            blowT = n;
+            const p = loc(0.03, -0.04);
+            if (S.wood > 0) chips(...p, calm ? 1 : 3, ["#ffb54a", "#ffe0a0"]);
+          },
+          party() {
+            runT = performance.now();
+            const p = loc(0, -0.5);
+            if (!calm) shake = 6;
+            chips(...p, calm ? 8 : 60, [
+              "#ff3a48",
+              "#ffb54a",
+              "#8fd14f",
+              "#fff0b8",
+            ]);
+          },
+          stakeAt(x, y) {
+            let b = -1,
+              m = Math.max(44, site().T * 0.1);
+            STAKE.forEach((p, i) => {
+              if (full(i)) return;
+              const q = loc(p[0], p[1] - 0.03),
+                d = Math.hypot(q[0] - x, q[1] - y);
+              if (d < m) {
+                m = d;
+                b = i;
+              }
+            });
+            return b;
+          },
+        };
+      })();
+      paint();
+      load();
+      fx.start();
+    </script>
+  </body>
+</html>
