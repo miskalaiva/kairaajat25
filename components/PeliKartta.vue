@@ -201,6 +201,85 @@
         </g>
       </svg>
 
+      <svg
+        v-else-if="g.id === 'drooni'"
+        viewBox="0 0 300 200"
+        aria-hidden="true"
+      >
+        <path d="m150 74-52 104h104z" fill="#ffe9a0" opacity=".16" />
+        <ellipse
+          cx="150"
+          cy="180"
+          rx="120"
+          ry="15"
+          fill="#22313a"
+          opacity=".6"
+        />
+        <!-- vihreä leiri -->
+        <path d="m52 178 34-52 34 52z" fill="#4a8a32" />
+        <path d="m86 126 34 52 14-6z" fill="#316322" />
+        <path d="m74 178 12-24 12 24z" fill="#0c1408" />
+        <path
+          d="M232 178v-54m-14 54 14-28 14 28m-26-46h24"
+          stroke="#9fb0ba"
+          stroke-width="3"
+          fill="none"
+        />
+        <circle class="glow" cx="232" cy="121" r="5" fill="#ff3a2a" />
+        <g v-for="x in [158, 190]" :key="x" :transform="`translate(${x} 182)`">
+          <path d="M-4 0v-14M4 0v-14" stroke="#2c5a20" stroke-width="5" />
+          <path
+            d="M0-14v-14"
+            stroke="#4f9a35"
+            stroke-width="13"
+            stroke-linecap="round"
+          />
+          <circle cy="-40" r="7" fill="#e2ad86" />
+          <path d="M-7-42a7 8 0 0 1 14 0z" fill="#2f6a20" />
+        </g>
+        <!-- drooni ja pommi -->
+        <g class="hover">
+          <path
+            d="M80 46h140M108 34h84"
+            stroke="#2b3338"
+            stroke-width="7"
+            stroke-linecap="round"
+          />
+          <ellipse
+            v-for="x in [80, 220]"
+            :key="x"
+            :cx="x"
+            cy="38"
+            rx="34"
+            ry="5"
+            fill="#dfe8ee"
+            opacity=".75"
+          />
+          <ellipse
+            v-for="x in [108, 192]"
+            :key="x"
+            :cx="x"
+            cy="27"
+            rx="24"
+            ry="4"
+            fill="#dfe8ee"
+            opacity=".55"
+          />
+          <path
+            d="M124 58l-8 26m60-26 8 26M142 62v16m16-16v16"
+            stroke="#20262b"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+          <ellipse cx="150" cy="50" rx="40" ry="16" fill="#566670" />
+          <ellipse cx="150" cy="84" rx="19" ry="13" fill="#b3261a" />
+          <path d="m138 93 9-21m3 24 10-22" stroke="#f0c419" stroke-width="5" />
+          <circle cx="168" cy="54" r="7" fill="#0c1012" />
+          <circle cx="169" cy="53" r="3" fill="#7fd0ff" />
+          <circle class="glow" cx="126" cy="50" r="4" fill="#ff3a2a" />
+        </g>
+      </svg>
+
       <svg v-else viewBox="0 0 300 200" aria-hidden="true">
         <ellipse
           cx="150"
@@ -321,6 +400,7 @@ const maps = [
       [245, 310, 215, 165],
       [610, 445, 215, 165],
       [965, 290, 200, 165],
+      [606, 190, 185, 125],
       [430, 400, 90, 60],
       [790, 390, 90, 60],
       [60, 560, 110, 60],
@@ -332,15 +412,16 @@ const maps = [
   scene(
     "tall",
     390,
-    640,
+    850,
     74,
     [
       [120, 185, 128, 100],
       [268, 372, 128, 100],
       [122, 550, 128, 96],
+      [268, 735, 128, 100],
     ],
-    "M400 120C330 150 250 200 130 235S180 330 270 420 210 520 120 600 20 640-10 650",
-    62,
+    "M400 120C330 150 250 200 130 235S180 330 270 420 210 520 120 600 150 720 270 785 360 830 400 836",
+    84,
     0.72,
   ),
 ];
@@ -407,6 +488,11 @@ const maps = [
   left: 80.5%;
   top: 43%;
 }
+.drooni {
+  left: 50.5%;
+  top: 25%;
+  width: 21%;
+}
 .sign {
   position: relative;
   display: inline-flex;
@@ -456,6 +542,9 @@ const maps = [
   transform-origin: 50% 60%;
   animation: boom 1.1s infinite alternate ease-in-out;
 }
+.hover {
+  animation: hover 1.6s infinite alternate ease-in-out;
+}
 .smoke {
   animation: smoke 3s infinite;
 }
@@ -477,6 +566,14 @@ const maps = [
     transform: scale(1.06) rotate(2deg);
   }
 }
+@keyframes hover {
+  from {
+    transform: translate(-6px, 3px) rotate(-1deg);
+  }
+  to {
+    transform: translate(6px, -6px) rotate(1deg);
+  }
+}
 @keyframes smoke {
   from {
     transform: none;
@@ -489,7 +586,7 @@ const maps = [
 }
 @media (max-width: 768px) {
   .map {
-    aspect-ratio: 390 / 640;
+    aspect-ratio: 390 / 850;
     border-radius: 0;
   }
   .wide {
@@ -503,15 +600,20 @@ const maps = [
   }
   .teeri {
     left: 31%;
-    top: 27%;
+    top: 20.4%;
   }
   .teltta {
     left: 68%;
-    top: 56%;
+    top: 42.2%;
   }
   .tynnyri {
     left: 31%;
-    top: 84%;
+    top: 63.4%;
+  }
+  .drooni {
+    left: 68%;
+    top: 85.5%;
+    width: 55%;
   }
   .sign {
     font-size: 1.05rem;

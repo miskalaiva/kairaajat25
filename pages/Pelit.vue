@@ -23,6 +23,12 @@
 // place = paikan nimi kartalla
 const games = [
   {
+    id: "drooni",
+    place: "Pahkalankaira",
+    name: "Drooni Pahkalankairassa",
+    src: "/droonipeli.html",
+  },
+  {
     id: "teeri",
     place: "Teerisuo",
     name: "Teerisuolta ampumaradalle",
@@ -89,7 +95,7 @@ useHead({ title: "Pelit – Kairankesyttäjät" });
 .game-frame {
   display: block;
   width: 100%;
-  height: clamp(560px, calc(100dvh - 130px), 860px);
+  height: clamp(560px, calc(100dvh - 150px), 860px);
   border: 0;
   border-radius: 8px;
   background-color: #000000;

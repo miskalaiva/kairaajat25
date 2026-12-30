@@ -1,5 +1,6 @@
 // Pelien yhteiset top 10 -listat Firestoressa. Peli valitaan osoitteessa:
-// /api/tulokset = tynnyripeli, /api/tulokset?peli=teltta = telttapeli, ?peli=teeri = teerisuo ja ampumarata
+// /api/tulokset = tynnyripeli, /api/tulokset?peli=teltta = telttapeli, ?peli=teeri = teerisuo ja ampumarata,
+// ?peli=drooni = drooni Pahkalankairassa
 // Tynnyripelissä on viikon lista: ?viikko=N hakee tietyn viikon, ilman sitä tulee kuluva viikko
 const TIME = 10000000000 // tasatuloksissa ensin ehtinyt pysyy edellä
 
@@ -56,6 +57,17 @@ const GAMES = {
     from: POINTS,
     rank: (mm, now, week, { points, shots }) => POINTS + (1000 - points) * SHOTS * 100 + shots * SHOTS + now,
   },
+  // eniten pisteitä voittaa, enintään 1000. Ase (1–5 = haulikko, kivääri, pistooli,
+  // jousipyssy, kivilinko) on rank-luvun viimeinen numero, joten säännöissä riittää points.
+  drooni: {
+    collection: 'droonitulokset',
+    field: 'points',
+    min: 0,
+    max: 1000,
+    guns: 5,
+    direction: 'DESCENDING',
+    rank: (points, now, week, { ase }) => (points * TIME + (TIME - now)) * 10 + ase,
+  },
 }
 
 export default defineEventHandler(async (event) => {
@@ -86,16 +98,17 @@ export default defineEventHandler(async (event) => {
     const name = typeof body?.name === 'string' ? body.name.trim() : ''
     const result = body?.[game.field]
     const valid = /^[^\p{C}]{1,16}$/u.test(name) && Number.isInteger(result) && result >= game.min && result <= game.max
-    const { shots, points } = body ?? {}
+    const { shots, points, ase } = body ?? {}
     const bird = points - aimPoints(result) // teerestä saadut pisteet
     const validShots =
       !game.maxShots ||
       (Number.isInteger(shots) && shots >= 1 && shots <= game.maxShots && Number.isInteger(points) && bird >= 0 && bird <= 300)
-    if (valid === false || validShots === false) throw createError({ statusCode: 400, statusMessage: 'Virheellinen tulos' })
+    const validGun = !game.guns || (Number.isInteger(ase) && ase >= 1 && ase <= game.guns)
+    if (valid === false || validShots === false || validGun === false) throw createError({ statusCode: 400, statusMessage: 'Virheellinen tulos' })
 
     // sama tulos samalta pelaajalta tallentuu vain kerran
-    const id = Buffer.from(`${game.maxShots ? `p${points} ` : ''}${week ? `v${week} ` : ''}${result} ${name}`).toString('base64url')
-    const rank = game.rank(result, Math.floor(Date.now() / 1000), week, { shots, points })
+    const id = Buffer.from(`${game.maxShots ? `p${points} ` : ''}${game.guns ? `a${ase} ` : ''}${week ? `v${week} ` : ''}${result} ${name}`).toString('base64url')
+    const rank = game.rank(result, Math.floor(Date.now() / 1000), week, { shots, points, ase })
     const saved = await fetch(`${base}/${game.collection}/${id}?currentDocument.exists=false&key=${firebaseApiKey}`, {
       method: 'PATCH',
       headers,
@@ -154,5 +167,6 @@ export default defineEventHandler(async (event) => {
         shots: Math.floor(Number(fields.rank.integerValue) / SHOTS) % 100,
         points: 1000 - Math.floor((Number(fields.rank.integerValue) - POINTS) / (SHOTS * 100)),
       }),
+      ...(game.guns && { ase: Number(fields.rank.integerValue) % 10 }),
     }))
 })
