@@ -70,6 +70,17 @@ const GAMES = {
   },
 }
 
+// Viikon listalla jokaiselta pelaajalta otetaan ensin paras tulos. Jos pelaajia on alle 10, loput paikat täytetään muilla tuloksilla.
+function playersFirst(rows) {
+  const seen = new Set()
+  const best = rows.filter(({ document: { fields } }) => {
+    const name = fields.name.stringValue.toLocaleLowerCase('fi')
+    return seen.has(name) === false && seen.add(name)
+  })
+  const picked = new Set([...best, ...rows.filter((row) => best.includes(row) === false)].slice(0, 10))
+  return rows.filter((row) => picked.has(row))
+}
+
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
   const peli = getQuery(event).peli ?? 'tynnyri'
@@ -149,7 +160,7 @@ export default defineEventHandler(async (event) => {
         }),
         ...(game.from && { where: rankIs('GREATER_THAN_OR_EQUAL', game.from) }),
         orderBy: [{ field: { fieldPath: 'rank' }, direction: game.direction }],
-        limit: 10,
+        limit: week ? 25 : 10,
       },
     }),
   })
@@ -157,9 +168,8 @@ export default defineEventHandler(async (event) => {
     console.error('Pelitulosten haku epäonnistui:', res.status)
     throw createError({ statusCode: 502, statusMessage: 'Haku epäonnistui' })
   }
-  const rows = await res.json()
-  return rows
-    .filter((row) => row.document)
+  const rows = (await res.json()).filter((row) => row.document)
+  return (week ? playersFirst(rows) : rows)
     .map(({ document: { fields } }) => ({
       name: fields.name.stringValue,
       [game.field]: Number(fields[game.field].integerValue),
