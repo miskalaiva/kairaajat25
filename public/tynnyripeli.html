@@ -29,8 +29,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
 #game:has(#start:not([hidden])) #hud{display:none}
 #shelf,#row{max-width:900px;margin:0 auto}
 #shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.can{position:relative;height:74px;border-radius:10px;background:var(--tile);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 2px 6px;font-size:12px;font-weight:700;transition:transform .08s;touch-action:none}
-.can svg{width:36px;height:38px;margin-bottom:3px}
+.can{position:relative;height:64px;border-radius:10px;background:var(--tile);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 2px 5px;font-size:12px;font-weight:700;transition:transform .08s;touch-action:none}
+.can svg{width:32px;height:34px;margin-bottom:2px}
+.cell{display:grid;gap:3px}
+.less{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--tile);color:#fff;font-size:26px;font-weight:700;line-height:1;touch-action:none}
+.less:disabled{opacity:.25;cursor:default}
+.less:not(:disabled):active{transform:scale(.93);border-color:var(--gold)}
 .can:active{transform:scale(.93);border-color:var(--gold)}
 .can b{position:absolute;top:4px;right:4px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#14110a;font-size:14px;line-height:22px;font-variant-numeric:tabular-nums}
 .can b.zero{background:#0000;color:var(--dim);padding:0 3px}
@@ -80,12 +84,14 @@ input{width:100%;height:54px;border:2px solid var(--gold);border-radius:12px;pad
 #rank li span:first-of-type{overflow-wrap:anywhere}
 #rank li.me{color:var(--aur);font-weight:800}
 #rank li.empty{display:block;font-size:16px;font-weight:400;color:var(--dim)}
-@media(min-width:760px){#shelf{grid-template-columns:repeat(10,1fr)}.can{height:84px}}
-@media(max-height:640px) and (max-width:759px){.can{height:62px}.can svg{width:28px;height:30px}}
+@media(min-width:760px){#shelf{grid-template-columns:repeat(10,1fr)}.can{height:76px}}
+@media(min-width:760px) and (max-height:480px){.can{height:60px}.can svg{width:28px;height:30px}.less{height:36px}#panel{padding-top:6px}#row{margin-top:6px}.sec,#row .go{height:46px}}
+@media(max-height:640px) and (max-width:759px){.can{height:54px}.can svg{width:24px;height:26px;transform:translateX(-14px)}.less{height:36px}#row{margin-top:7px}#row .sec,#row .go{height:48px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .start .week{margin-top:12px;font-weight:700;text-align:center;text-shadow:0 1px 6px #000}
 .start .week+form{margin-top:14px}
 #list #champ{color:var(--gold);font-size:16px;font-weight:700;margin-bottom:16px}
+@media(max-width:400px){.can{font-size:11px;padding:0 1px 5px}.can b{right:2px;padding:0 5px;font-size:13px}#shelf{gap:5px}}
 a.sec{display:grid;place-items:center;color:inherit;text-decoration:none;text-align:center;line-height:1.1}
 #back{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;z-index:5;min-width:44px;justify-content:center;text-decoration:none;font-size:17px}
 #back span{display:none}
@@ -222,15 +228,20 @@ function mixPhase(keep){
  S.phase="mix";if(!keep){S.m=MATS.map(()=>0);S.hist=[]}
  $("end").hidden=$("score").hidden=true;$("score").className="";G.classList.remove("away");fx.reset();render();
 }
+// painallus tekee yhden, pohjassa pitäminen jatkaa
+function hold(b,f){
+ let t;const stop=()=>clearTimeout(t),rep=()=>{if(f())t=setTimeout(rep,230)};
+ b.onpointerdown=e=>{if(e.button)return;stop();if(f())t=setTimeout(rep,420)};
+ b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();
+ b.onclick=e=>{if(e.detail===0)f()}; // näppäimistö
+}
 const cans=MATS.map((M,i)=>{
  const b=document.createElement("button");b.className="can";
  b.innerHTML=`<svg viewBox="0 0 40 42" aria-hidden="true"><path d="M11 12V5h16l3 7" fill="none" stroke="#8a8474" stroke-width="3.5"/><path d="M4 9h6v5H4z" fill="#8a8474"/><path d="M4 17l6-6h26v29H4z" fill="${COL[i]}" stroke="#0009" stroke-width="1.5"/><path d="M11 19l18 15M29 19L11 34" stroke="#0005" stroke-width="2.5"/></svg>`;
  b.append(M.n);const n=document.createElement("b");b.append(n);
- let t;const stop=()=>clearTimeout(t),rep=()=>{if(add(i))t=setTimeout(rep,230)};
- b.onpointerdown=e=>{if(e.button)return;stop();if(add(i))t=setTimeout(rep,420)};
- b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();
- b.onclick=e=>{if(e.detail===0)add(i)}; // näppäimistö
- $("shelf").append(b);return{b,n}});
+ const l=document.createElement("button");l.className="less";l.textContent="−";l.setAttribute("aria-label",`Vähennä: ${M.n}`);
+ hold(b,()=>add(i));hold(l,()=>take(i));
+ const c=document.createElement("div");c.className="cell";c.append(b,l);$("shelf").append(c);return{b,n,l}});
 const bump=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
 function add(i){
  if(S.phase!=="mix")return false;
@@ -242,7 +253,11 @@ function add(i){
  if(sum(S.m)===cap()){fx.say(0,["Täynnä on!","Ei mahu enempää!","Sitten tuleen!"][rnd(3)]);tone(520,.1,.08);setTimeout(()=>tone(780,.16,.08),110)}
  return true;
 }
-function back(){const i=S.hist.pop();if(i==null)return;S.m[i]--;fx.add(i,-1);tone(180,.07,.06);render()}
+function take(i){ // vähentää valittua ainetta yhden
+ if(S.phase!=="mix"||!S.m[i])return false;
+ S.m[i]--;S.hist.splice(S.hist.lastIndexOf(i),1);fx.add(i,-1);tone(180,.07,.06);bump(cans[i].b,"pop");render();return S.m[i]>0;
+}
+function back(){if(S.hist.length)take(S.hist.at(-1))}
 function turn(d){
  if(S.phase!=="mix")return;S.b=(S.b+d+BARRELS.length)%BARRELS.length;
  while(sum(S.m)>cap())S.m[S.hist.pop()]--;
@@ -254,6 +269,7 @@ function render(){
  $("bname").textContent=B.n+"tynnyri";$("bcap").textContent=`${n} / ${B.cap}`;
  const kinds=S.m.filter(x=>x).length;
  cans.forEach((c,i)=>{const M=MATS[i],k=S.m[i];c.n.textContent=`${k}/${M.max}`;c.n.className=k?"":"zero";c.b.classList.toggle("off",k>=M.max||!k&&kinds>=KINDS);c.b.setAttribute("aria-label",`${M.n}, ${k} / ${M.max}`)});
+ cans.forEach((c,i)=>{c.l.disabled=!S.m[i]});
  $("shelf").classList.toggle("full",n>=B.cap);
  $("undo").disabled=$("clear").disabled=!n;
  const g=$("go");g.querySelector("i").style.transform=`scaleX(${n/B.cap})`;g.querySelector("span").textContent=n?"Räjäytä":"Täytä tynnyri";g.classList.toggle("ready",n>=B.cap);
