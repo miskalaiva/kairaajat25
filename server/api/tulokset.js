@@ -4,18 +4,18 @@
 // Tynnyripelissä on viikon lista: ?viikko=N hakee tietyn viikon, ilman sitä tulee kuluva viikko
 const TIME = 10000000000 // tasatuloksissa ensin ehtinyt pysyy edellä
 
-// Viikko vaihtuu maanantaina klo 0 Suomen aikaa. 0 = ensimmäinen kausi ennen ALKUa. Sama laskenta on tiedostossa public/tynnyripeli.html
+// Viikko vaihtuu maanantaina klo 0 Suomen aikaa. 0 = aika ennen ALKUa. Sama laskenta on tiedostossa public/tynnyripeli.html
 const ALKU = Date.UTC(2027, 0, 4) / 864e5 // ensimmäinen viikon tynnyri: maanantai 4.1.2027
 const paiva = (ms) => Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Helsinki' }).format(ms)) / 864e5
 const viikko = (ms) => Math.max(0, Math.floor((paiva(ms) - ALKU) / 7) + 1)
 
 // Viikko on mukana rank-luvussa, joten vanha kokoelma, säännöt ja indeksit riittävät:
-// kausi 0 on alle WEEKS, viikko N on välillä WEEKS + N * SPAN ... WEEKS + (N + 1) * SPAN
+// 31.12.2026 asti pelatun ensimmäisen kauden tulokset ovat alle WEEKS (eivät enää listalla), viikko N on välillä WEEKS + N * SPAN ... WEEKS + (N + 1) * SPAN
 const WEEKS = 20000000000000
 const SPAN = 10000000000
 const TICKS = 1000000
-const weekStart = (week) => (week ? WEEKS + week * SPAN : 0)
-const weekEnd = (week) => (week ? WEEKS + (week + 1) * SPAN : WEEKS)
+const weekStart = (week) => WEEKS + week * SPAN
+const weekEnd = (week) => WEEKS + (week + 1) * SPAN
 const weekRank = (score, now, week) => {
   const age = Math.min(TICKS - 1, Math.max(0, now - (ALKU + (week - 1) * 7) * 86400 + 86400))
   return weekStart(week) + score * TICKS + (TICKS - 1 - age)
@@ -33,7 +33,7 @@ const GAMES = {
     min: 0,
     max: 1000,
     direction: 'DESCENDING',
-    rank: (score, now, week) => (week ? weekRank(score, now, week) : score * TIME + (TIME - now)),
+    rank: (score, now, week) => weekRank(score, now, week),
   },
   // nopein aika voittaa, aika sadasosasekunteina (15 s – 1 h)
   teltta: {
@@ -90,6 +90,10 @@ export default defineEventHandler(async (event) => {
   const game = GAMES[peli]
 
   // vain kuluvan viikon listalle voi tallentaa. Juuri vaihtuneelle viikolle ehtii vielä 5 minuuttia.
+  // Ennen pisteiden muutosta avattu tynnyripeli ei lähetä versiota, eikä sen tuloksia oteta uudelle listalle.
+  if (game.weekly && event.method === 'POST' && getQuery(event).v !== '2') {
+    throw createError({ statusCode: 409, statusMessage: 'Lataa peli uudelleen' })
+  }
   const thisWeek = viikko(Date.now())
   const asked = getQuery(event).viikko
   let week = 0
@@ -118,7 +122,7 @@ export default defineEventHandler(async (event) => {
     if (valid === false || validShots === false || validGun === false) throw createError({ statusCode: 400, statusMessage: 'Virheellinen tulos' })
 
     // sama tulos samalta pelaajalta tallentuu vain kerran
-    const id = Buffer.from(`${game.maxShots ? `p${points} ` : ''}${game.guns ? `a${ase} ` : ''}${week ? `v${week} ` : ''}${result} ${name}`).toString('base64url')
+    const id = Buffer.from(`${game.maxShots ? `p${points} ` : ''}${game.guns ? `a${ase} ` : ''}${game.weekly ? `v${week} ` : ''}${result} ${name}`).toString('base64url')
     const rank = game.rank(result, Math.floor(Date.now() / 1000), week, { shots, points, ase })
     const saved = await fetch(`${base}/${game.collection}/${id}?currentDocument.exists=false&key=${firebaseApiKey}`, {
       method: 'PATCH',
@@ -160,7 +164,7 @@ export default defineEventHandler(async (event) => {
         }),
         ...(game.from && { where: rankIs('GREATER_THAN_OR_EQUAL', game.from) }),
         orderBy: [{ field: { fieldPath: 'rank' }, direction: game.direction }],
-        limit: week ? 25 : 10,
+        limit: game.weekly ? 25 : 10,
       },
     }),
   })
@@ -169,7 +173,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: 'Haku epäonnistui' })
   }
   const rows = (await res.json()).filter((row) => row.document)
-  return (week ? playersFirst(rows) : rows)
+  return (game.weekly ? playersFirst(rows) : rows)
     .map(({ document: { fields } }) => ({
       name: fields.name.stringValue,
       [game.field]: Number(fields[game.field].integerValue),
