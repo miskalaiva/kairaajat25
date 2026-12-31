@@ -10,11 +10,11 @@ const paiva = (ms) => Date.parse(new Intl.DateTimeFormat('sv-SE', { timeZone: 'E
 const viikko = (ms) => Math.max(0, Math.floor((paiva(ms) - ALKU) / 7) + 1)
 
 // Viikko on mukana rank-luvussa, joten vanha kokoelma, säännöt ja indeksit riittävät:
-// 31.12.2026 asti pelatun ensimmäisen kauden tulokset ovat alle WEEKS (eivät enää listalla), viikko N on välillä WEEKS + N * SPAN ... WEEKS + (N + 1) * SPAN
+// kausi 0 on alle WEEKS (muutama 31.12.2026 tallennettu tulos on välillä WEEKS ... WEEKS + SPAN), viikko N on välillä WEEKS + N * SPAN ... WEEKS + (N + 1) * SPAN
 const WEEKS = 20000000000000
 const SPAN = 10000000000
 const TICKS = 1000000
-const weekStart = (week) => WEEKS + week * SPAN
+const weekStart = (week) => (week ? WEEKS + week * SPAN : 0)
 const weekEnd = (week) => WEEKS + (week + 1) * SPAN
 const weekRank = (score, now, week) => {
   const age = Math.min(TICKS - 1, Math.max(0, now - (ALKU + (week - 1) * 7) * 86400 + 86400))
@@ -33,7 +33,7 @@ const GAMES = {
     min: 0,
     max: 1000,
     direction: 'DESCENDING',
-    rank: (score, now, week) => weekRank(score, now, week),
+    rank: (score, now, week) => (week ? weekRank(score, now, week) : score * TIME + (TIME - now)),
   },
   // nopein aika voittaa, aika sadasosasekunteina (15 s – 1 h)
   teltta: {
@@ -173,6 +173,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: 'Haku epäonnistui' })
   }
   const rows = (await res.json()).filter((row) => row.document)
+  if (game.weekly) rows.sort((a, b) => b.document.fields.score.integerValue - a.document.fields.score.integerValue)
   return (game.weekly ? playersFirst(rows) : rows)
     .map(({ document: { fields } }) => ({
       name: fields.name.stringValue,

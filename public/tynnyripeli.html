@@ -199,7 +199,7 @@ async function api(body,week=WEEK){
 const LIGHT={share:.05,width:.2,exact:.004,period:[1.5,1.25,1.05]};
 const near=(x,t)=>1-Math.min(1,Math.max(0,Math.abs(x-t)-LIGHT.exact)/LIGHT.width);
 const lit=(pts,a)=>Math.max(10,Math.round(pts*(1-LIGHT.share*sum(a.map(x=>1-x)))));
-const LIST="tyn_lista7_"+WEEK,BEST="tyn_best7_"+WEEK; // oma ennätys ja lista alkavat joka viikko alusta
+const LIST="tyn_lista6"+(WEEK?"_"+WEEK:""),BEST="tyn_best6"+(WEEK?"_"+WEEK:""); // oma ennätys ja lista alkavat joka viikko alusta
 const localList=()=>store.get(LIST,[]);
 const top10=l=>{const seen=new Set();return l.sort((a,b)=>b.score-a.score).filter(e=>{const k=e.score+" "+e.name;return !seen.has(k)&&seen.add(k)}).slice(0,10)}; // 10 parasta suoritusta, sama tulos samalta pelaajalta vain kerran
 async function save(e){
@@ -208,7 +208,7 @@ async function save(e){
 }
 async function load(){try{showList(await api(),true)}catch(x){showList(localList(),false)}}
 function showList(l,online){
- $("scope").textContent=online?"Tämän viikon parhaat pelaajat. "+nextText():"Tämän laitteen 10 parasta räjähdystä.";
+ $("scope").textContent=online?(WEEK?"Tämän viikon":"Kaikkien aikojen")+" parhaat pelaajat. "+nextText():"Tämän laitteen 10 parasta räjähdystä.";
  const o=$("rank");o.textContent="";let marked=false;
  l.slice(0,10).forEach((e,i)=>{const li=el("li");if(!marked&&myLast&&e.name===myLast.name&&e.score===myLast.score){li.className="me";marked=true}li.append(el("b","",i+1),el("span","",e.name),el("span","",e.score+" pistettä"));o.append(li)});
  if(!l.length)o.append(el("li","empty","Ei vielä tuloksia. Räjäytä ensimmäinen!"));
