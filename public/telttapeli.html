@@ -774,7 +774,7 @@
         return l
           .sort((a, b) => a.time - b.time)
           .filter((e) => {
-            const k = e.time + " " + e.name;
+            const k = e.name.trim().toLocaleLowerCase("fi");
             return !seen.has(k) && seen.add(k);
           })
           .slice(0, 10);
@@ -795,13 +795,13 @@
         try {
           showList(await api(), true);
         } catch (x) {
-          showList(localList(), false);
+          showList(top10(localList()), false);
         }
       }
       function showList(l, online) {
         $("scope").textContent = online
-          ? "Kaikkien pelaajien 10 nopeinta pystytystä."
-          : "Tämän laitteen 10 nopeinta pystytystä.";
+          ? "Kaikkien pelaajien 10 nopeinta pystyttäjää."
+          : "Tämän laitteen 10 nopeinta pystyttäjää.";
         const o = $("rank");
         o.textContent = "";
         let marked = false;
@@ -1427,8 +1427,15 @@
         myLast = { name, time: t };
         save({ name, time: t }).then((l) => {
           const i = l.findIndex((e) => e.name === name && e.time === t);
+          const b = l.findIndex(
+            (e) => e.name.toLocaleLowerCase("fi") === name.toLocaleLowerCase("fi"),
+          );
           $("place").textContent =
-            i < 0 ? "Ei vielä top 10:een." : `Sija ${i + 1} top 10 -listalla.`;
+            i >= 0
+              ? `Sija ${i + 1} top 10 -listalla.`
+              : b >= 0
+                ? `Paras tuloksesi ${fmt(l[b].time)} on sijalla ${b + 1}.`
+                : "Ei vielä top 10:een.";
         });
         later(() => {
           S.phase = "end";

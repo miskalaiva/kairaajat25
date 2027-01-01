@@ -70,16 +70,14 @@ const GAMES = {
   },
 }
 
-// Viikon listalla jokaiselta pelaajalta otetaan ensin paras tulos. Jos pelaajia on alle 10, loput paikat täytetään muilla tuloksilla.
-function playersFirst(rows) {
+// Listalla jokainen nimi on vain kerran, parhaalla tuloksellaan. Isot ja pienet kirjaimet ovat sama nimi.
+const nameOf = ({ document }) => document.fields.name.stringValue.trim().toLocaleLowerCase('fi')
+function bestOfEach(rows) {
   const seen = new Set()
-  const best = rows.filter(({ document: { fields } }) => {
-    const name = fields.name.stringValue.toLocaleLowerCase('fi')
-    return seen.has(name) === false && seen.add(name)
-  })
-  const picked = new Set([...best, ...rows.filter((row) => best.includes(row) === false)].slice(0, 10))
-  return rows.filter((row) => picked.has(row))
+  return rows.filter((row) => seen.has(nameOf(row)) === false && seen.add(nameOf(row)))
 }
+// Tuloksia haetaan lisää, kunnes 10 eri nimeä on koossa tai tulokset loppuvat
+const PAGES = [25, 50, 100, 200, 300, 300]
 
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store')
@@ -148,33 +146,36 @@ export default defineEventHandler(async (event) => {
   const rankIs = (op, value) => ({
     fieldFilter: { field: { fieldPath: 'rank' }, op, value: { integerValue: String(value) } },
   })
-  const res = await fetch(`${base}:runQuery?key=${firebaseApiKey}`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: game.collection }],
-        ...(game.weekly && {
-          where: {
-            compositeFilter: {
-              op: 'AND',
-              filters: [rankIs('GREATER_THAN_OR_EQUAL', weekStart(week)), rankIs('LESS_THAN', weekEnd(week))],
-            },
-          },
-        }),
-        ...(game.from && { where: rankIs('GREATER_THAN_OR_EQUAL', game.from) }),
-        orderBy: [{ field: { fieldPath: 'rank' }, direction: game.direction }],
-        limit: game.weekly ? 25 : 10,
-      },
-    }),
-  })
-  if (res.ok === false) {
-    console.error('Pelitulosten haku epäonnistui:', res.status)
-    throw createError({ statusCode: 502, statusMessage: 'Haku epäonnistui' })
+  const where = game.weekly
+    ? { compositeFilter: { op: 'AND', filters: [rankIs('GREATER_THAN_OR_EQUAL', weekStart(week)), rankIs('LESS_THAN', weekEnd(week))] } }
+    : game.from && rankIs('GREATER_THAN_OR_EQUAL', game.from)
+  const rows = []
+  for (const limit of PAGES) {
+    const last = rows.at(-1)?.document
+    const res = await fetch(`${base}:runQuery?key=${firebaseApiKey}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: game.collection }],
+          ...(where && { where }),
+          orderBy: ['rank', '__name__'].map((fieldPath) => ({ field: { fieldPath }, direction: game.direction })),
+          ...(last && { startAt: { values: [last.fields.rank, { referenceValue: last.name }], before: false } }),
+          limit,
+        },
+      }),
+    })
+    if (res.ok === false) {
+      console.error('Pelitulosten haku epäonnistui:', res.status)
+      throw createError({ statusCode: 502, statusMessage: 'Haku epäonnistui' })
+    }
+    const page = (await res.json()).filter((row) => row.document)
+    rows.push(...page)
+    if (page.length < limit || bestOfEach(rows).length >= 10) break
   }
-  const rows = (await res.json()).filter((row) => row.document)
   if (game.weekly) rows.sort((a, b) => b.document.fields.score.integerValue - a.document.fields.score.integerValue)
-  return (game.weekly ? playersFirst(rows) : rows)
+  return bestOfEach(rows)
+    .slice(0, 10)
     .map(({ document: { fields } }) => ({
       name: fields.name.stringValue,
       [game.field]: Number(fields[game.field].integerValue),

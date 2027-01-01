@@ -1011,7 +1011,7 @@
         return l
           .sort((a, b) => b.points - a.points || a.shots - b.shots)
           .filter((e) => {
-            const k = e.points + " " + e.name;
+            const k = e.name.trim().toLocaleLowerCase("fi");
             return !seen.has(k) && seen.add(k);
           })
           .slice(0, 10);
@@ -1032,7 +1032,7 @@
         try {
           showList(await api(), true);
         } catch (x) {
-          showList(localList(), false);
+          showList(top10(localList()), false);
         }
       }
       function showList(l, online) {
@@ -1458,8 +1458,15 @@
         myLast = { name, mm: S.mm, shots: S.used, points };
         save({ ...myLast }).then((l) => {
           const i = l.findIndex((e) => e.name === name && e.points === points);
+          const b = l.findIndex(
+            (e) => e.name.toLocaleLowerCase("fi") === name.toLocaleLowerCase("fi"),
+          );
           $("place").textContent =
-            i < 0 ? "Ei vielä top 10:een." : `Sija ${i + 1} top 10 -listalla.`;
+            i >= 0
+              ? `Sija ${i + 1} top 10 -listalla.`
+              : b >= 0
+                ? `Paras tuloksesi ${l[b].points} on sijalla ${b + 1}.`
+                : "Ei vielä top 10:een.";
         });
         $("verdict").textContent =
           points >= TIERS[0]

@@ -194,14 +194,14 @@ async function api(body,week=WEEK){
 }
 const LIST="tyn_lista6"+(WEEK?"_"+WEEK:""),BEST="tyn_best6"+(WEEK?"_"+WEEK:""); // oma ennätys ja lista alkavat joka viikko alusta
 const localList=()=>store.get(LIST,[]);
-const top10=l=>{const seen=new Set();return l.sort((a,b)=>b.score-a.score).filter(e=>{const k=e.score+" "+e.name;return !seen.has(k)&&seen.add(k)}).slice(0,10)}; // 10 parasta suoritusta, sama tulos samalta pelaajalta vain kerran
+const top10=l=>{const seen=new Set();return l.sort((a,b)=>b.score-a.score).filter(e=>{const k=e.name.trim().toLocaleLowerCase("fi");return !seen.has(k)&&seen.add(k)}).slice(0,10)}; // jokainen nimi vain kerran, parhaalla tuloksellaan
 async function save(e){
  const l=top10([...localList(),e]);store.set(LIST,l);
  try{const d=await api(e);showList(d,true);return d}catch(x){showList(l,false);return l}
 }
-async function load(){try{showList(await api(),true)}catch(x){showList(localList(),false)}}
+async function load(){try{showList(await api(),true)}catch(x){showList(top10(localList()),false)}}
 function showList(l,online){
- $("scope").textContent=online?(WEEK?"Tämän viikon":"Kaikkien aikojen")+" parhaat pelaajat. "+nextText():"Tämän laitteen 10 parasta räjähdystä.";
+ $("scope").textContent=online?(WEEK?"Tämän viikon":"Kaikkien aikojen")+" parhaat pelaajat. "+nextText():"Tämän laitteen parhaat pelaajat.";
  const o=$("rank");o.textContent="";let marked=false;
  l.slice(0,10).forEach((e,i)=>{const li=el("li");if(!marked&&myLast&&e.name===myLast.name&&e.score===myLast.score){li.className="me";marked=true}li.append(el("b","",i+1),el("span","",e.name),el("span","",e.score+" pistettä"));o.append(li)});
  if(!l.length)o.append(el("li","empty","Ei vielä tuloksia. Räjäytä ensimmäinen!"));
@@ -289,7 +289,7 @@ function fire(name){
   $("rec").textContent=pts>old?"Uusi ennätys!":"";$("rec").hidden=pts<=old;
   if(pts>old&&old)[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.2,.1),i*110));
   $("place").textContent="Tallennetaan listalle…";$("end").hidden=false;
-  myLast={name,score:pts};save({name,score:pts}).then(l=>{const i=l.findIndex(e=>e.name===name&&e.score===pts);const b=l.findIndex(e=>e.name===name);$("place").textContent=i>=0?`Sija ${i+1} top 10 -listalla.`:b>=0?`Paras tuloksesi ${l[b].score} on sijalla ${b+1}.`:"Ei vielä top 10:een."});
+  myLast={name,score:pts};save({name,score:pts}).then(l=>{const i=l.findIndex(e=>e.name===name&&e.score===pts);const b=l.findIndex(e=>e.name.toLocaleLowerCase("fi")===name.toLocaleLowerCase("fi"));$("place").textContent=i>=0?`Sija ${i+1} top 10 -listalla.`:b>=0?`Paras tuloksesi ${l[b].score} on sijalla ${b+1}.`:"Ei vielä top 10:een."});
  },()=>{ // pamaus: pisteet juoksevat
   try{navigator.vibrate&&navigator.vibrate(pts>400?[180,40,90]:60)}catch(e){}
   const el=$("score"),t0=performance.now(),D=calm?1:2400;let tk=0;el.className="";
